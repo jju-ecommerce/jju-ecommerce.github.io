@@ -58,30 +58,7 @@
     if (img.complete && img.naturalWidth === 0) useFallback();
   }
 
-  /* ---------------- 외부 AI 아이콘 (v39) ---------------- */
-  /* ChatGPT·Codex 는 4인방처럼 캐릭터 그림이 없으므로, 서비스 성격(대화 / 코드)을 담은
-     인라인 SVG 배지로 그립니다. 공식 로고를 그대로 옮기지 않은 자체 아이콘이며,
-     id·defs·외부 참조를 쓰지 않아 여러 번 복제해도 충돌하지 않습니다. */
-  var TOOL_ART = {
-    chatgpt: '<svg class="tool-svg" viewBox="0 0 64 64" role="presentation" focusable="false" aria-hidden="true"><rect width="64" height="64" fill="#0E8C69"/><path d="M14 18.5 C14 16 16 14 18.5 14 H45.5 C48 14 50 16 50 18.5 V36.5 C50 39 48 41 45.5 41 H30 L20.5 48.6 V41 H18.5 C16 41 14 39 14 36.5 Z" fill="#EAFBF4"/><path d="M32 20.4 L34.4 27 L41 29.4 L34.4 31.8 L32 38.4 L29.6 31.8 L23 29.4 L29.6 27 Z" fill="#12A37B"/><circle cx="42.5" cy="24.5" r="1.9" fill="#12A37B"/></svg>',
-    codex: '<svg class="tool-svg" viewBox="0 0 64 64" role="presentation" focusable="false" aria-hidden="true"><rect width="64" height="64" fill="#31384B"/><path d="M25 22 L16.5 31.6 L25 41.2" fill="none" stroke="#EAF0FF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 22 L47.5 31.6 L39 41.2" fill="none" stroke="#EAF0FF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 19.5 L29 44.5" fill="none" stroke="#8FE3C9" stroke-width="3.2" stroke-linecap="round"/><path d="M50.5 14.5 L51.3 17.2 L54 18 L51.3 18.8 L50.5 21.5 L49.7 18.8 L47 18 L49.7 17.2 Z" fill="#FFE7A0"/></svg>'
-  };
-
-  /* 🔋 AI 한도 표에 4인방과 함께 오르는 외부 AI 도구 2종.
-     저장 키는 office_ai_quotas 의 id 그대로 'chatgpt' · 'codex' 입니다(스키마 변경 없음 — id 는 text). */
-  var AI_TOOL_IDS = ['chatgpt', 'codex'];
-  var AI_TOOLS = {
-    chatgpt: { name: 'ChatGPT', role: 'OpenAI · 대화·자료 조사' },
-    codex:   { name: 'Codex',   role: 'OpenAI · 코드·스크립트' }
-  };
-  var QUOTA_IDS = CREW_IDS.concat(AI_TOOL_IDS);
-  var QUOTA_GROUPS = [
-    { label: 'AI 비서 4인방', hint: '릴레이 추천 기준', ids: CREW_IDS },
-    { label: '외부 AI 도구', hint: 'ChatGPT · Codex', ids: AI_TOOL_IDS }
-  ];
-
-  function isToolId(id) { return AI_TOOL_IDS.indexOf(id) !== -1; }
-
+  /* ---------------- crew ---------------- */
   var CREW = [
     {
       id: 'director', name: '주드 총괄이사', device: '본폰', handle: '지휘 총괄',
@@ -131,6 +108,30 @@
     });
   }
 
+  /* ---------------- ✅ 결재함 (v48) ----------------
+     대표님 결정을 기다리는 안건을 office_tasks 에 그대로 담습니다(새 테이블·새 SQL 없음).
+       · 제목 접두어가 상태를 나타냅니다 — [결재] 대기 · [결재✓] 승인 · [결재⏸] 보류 · [결재✕] 반려
+       · 대기 안건의 owner 는 'boss'(대표님 결정), 처리한 안건의 owner 는 처리한 비서입니다.
+       · 처리 시각은 updated_at 에 남습니다.
+     할 일 화면에서는 접두어가 붙은 행을 걸러 내 결재 안건과 일반 할 일이 섞이지 않습니다. */
+  var APV = {
+    pending: { key: 'pending', mark: '', label: '대기', chip: 'chip chip-warn' },
+    approved: { key: 'approved', mark: '✓', label: '승인', chip: 'chip chip-ok' },
+    hold: { key: 'hold', mark: '⏸', label: '보류', chip: 'chip chip-warn' },
+    rejected: { key: 'rejected', mark: '✕', label: '반려', chip: 'chip chip-danger' }
+  };
+  var APV_RE = /^\[결재([✓⏸✕])?\]\s*/;
+  var APV_MARK_STATE = { '': 'pending', '✓': 'approved', '⏸': 'hold', '✕': 'rejected' };
+
+  /* v48 초기 안건 — 2026-11-26 대시보드에 적혀 있던 '대표님 결정 대기' 3건입니다.
+     새로 배포된 첫 기기에서 한 번만 office_tasks 에 [결재] 로 올리고, 그 뒤로는 서버 값을 씁니다. */
+  var APV_SEED = [
+    '원고 무단 복사 4계정 대응 (@liquidgroove · @mooni.lab.kr · @susieq286 · @hopkoohq) — 신고·차단·보류 중 선택',
+    '에이블리 77% 페이백 참여 여부 — 12/1~3 비즈머니 증액분 · 12/9 지급 · 12/11까지 사용',
+    '데스크탑(컴퓨존 i51722) — 11/25 보류 · 램 32GB·윈도우 11 추가 여부 남음'
+  ];
+  var APV_SEED_KEY = 'jju-office-apv-seed-v48';
+
   /* ---------------- state ---------------- */
   var state = {
     theme: 'light',
@@ -141,7 +142,6 @@
     taskFilter: 'all',
     dlCat: 'all',
     dlSort: 'new',
-    quotas: [],
     supabase: { url: '', key: '' }
   };
 
@@ -209,7 +209,6 @@
       taskFilter: state.taskFilter,
       dlCat: state.dlCat,
       dlSort: state.dlSort,
-      quotas: state.quotas,
       supabase: state.supabase
     };
   }
@@ -269,13 +268,13 @@
           done: !!(t && t.done),
           due_date: (t && t.due_date) || '',
           created_at: (t && t.created_at) || new Date().toISOString(),
+          updated_at: (t && t.updated_at) || '',
           unsynced: !!(t && t.unsynced)
         };
       }).filter(function (t) { return t.title; });
       state.taskFilter = (s.taskFilter === 'today' || s.taskFilter === 'upcoming') ? s.taskFilter : 'all';
       state.dlCat = DL_CATS.indexOf(s.dlCat) !== -1 ? s.dlCat : 'all';
       state.dlSort = s.dlSort === 'name' ? 'name' : 'new';
-      state.quotas = normalizeQuotaList(s.quotas);
       if (s.supabase && typeof s.supabase === 'object') {
         state.supabase.url = s.supabase.url || '';
         state.supabase.key = s.supabase.key || '';
@@ -430,6 +429,9 @@
     /* PC 2단 — 맵/회의실을 볼 때만 두 화면을 함께 켭니다. */
     syncPcSplit();
     if (name === 'office') {
+      /* v48: 결재함 등 다른 탭에 있다가 회의실로 오면 방을 다시 그립니다 —
+         그 사이 받아 둔 읽음 현황(배지)이 화면에 바로 나타납니다. */
+      if (prev !== name) renderChat();
       window.requestAnimationFrame(scrollChat);
       if (prev !== name) pulseCol('office');
     } else {
@@ -446,9 +448,9 @@
       renderDeliverables();
       if (!DL.pulled) { DL.pulled = true; pullDeliverables(); }
     }
-    if (name === 'quota') {
-      renderQuota();
-      pullQuotas();
+    if (name === 'approval') {
+      renderApprovals();
+      if (SB.connected) pullTasks().catch(function () {});
     }
     /* 오피스 맵이 화면에 보이면(맵 탭 또는 PC 2단) 캐릭터가 걸어 다닙니다 */
     if (name === 'map' || pcSplitOn()) {
@@ -525,7 +527,66 @@
     if (saved && MEMBER_IDS.indexOf(saved) !== -1) ME.id = saved;
   }
 
+  /* v48: 이 기기를 어느 멤버로 기록할지 바꿉니다.
+     본폰·2번·3번 폰은 자기 이름을 골라 두면 office_reads 에 그 사람 행이 생기고,
+     결재를 누를 때 '처리한 비서'도 맞게 남습니다. */
+  function setMember(id, quiet) {
+    if (MEMBER_IDS.indexOf(id) === -1) return false;
+    if (id === ME.id) return false;
+    ME.id = id;
+    try { localStorage.setItem('jju-office-member', id); } catch (e) { /* ignore */ }
+    /* 다른 사람 기준으로 다시 세야 하므로 받아 둔 값·기억을 버립니다. */
+    READ.byRoom = {};
+    READ.mine = {};
+    READ.fetched = {};
+    READ.lastMark = 0;
+    READ.lastMarkRoom = '';
+    if (el.meNote) el.meNote.textContent = pnameOf(id);
+    if (el.sbMember) el.sbMember.value = id;
+    if (!quiet) toast('이 기기는 ' + pnameOf(id) + '(으)로 기록합니다');
+    if (!SB.connected) return true;
+    pullReads(state.room, true).catch(function () {});
+    markRead(state.room, true);
+    return true;
+  }
+
   function readMapFor(room) { return READ.byRoom[room] || null; }
+
+  /* ---------------- 💬 v48: 발언 기준 읽음 보정 ----------------
+     office_reads 에 jju2·jju3 행이 없으면(그 폰이 이 앱을 열어 읽음을 남긴 적이 없으면)
+     그 두 사람은 모든 글에서 '안 읽음'으로 고정되어 숫자가 계속 틀렸습니다.
+     그래서 v48 부터는 '그 글 뒤에 같은 방에서 말한 사람'은 그 글을 읽은 것으로 봅니다.
+     · 표를 바꾸지 않고 화면 계산만으로 맞춥니다(서버에 새 SQL 없음).
+     · 받아 둔 office_reads 기록이 더 늦으면 그쪽을 씨고, 발언 시각이 더 늦으면 발언을 씨씁니다.
+     방↔사람별 마지막 발언 시각은 메시지가 바뀔 때만 다시 계산합니다(현재 방 1개만 기억). */
+  var SPOKEN = { room: '', map: null };
+
+  function invalidateSpoken() { SPOKEN.room = ''; SPOKEN.map = null; }
+
+  function spokenMap(room) {
+    if (SPOKEN.map && SPOKEN.room === room) return SPOKEN.map;
+    var map = {};
+    for (var i = 0; i < state.messages.length; i++) {
+      var m = state.messages[i];
+      if (!m || m.room !== room || !m.author) continue;
+      var t = Date.parse(m.created_at);
+      if (isNaN(t)) continue;
+      if (!map[m.author] || t > map[m.author]) map[m.author] = t;
+    }
+    SPOKEN.room = room;
+    SPOKEN.map = map;
+    return map;
+  }
+
+  /* 이 사람이 이 방을 읽은 것으로 보는 시각 — 서버 읽음 기록과 발언 시각 중 늦은 쪽.
+     bySpeak: 발언으로 확인한 읽음(서버 읽음 행이 아직 없는 사람) */
+  function readMarkFor(room, member, reads) {
+    var map = (reads !== undefined) ? reads : readMapFor(room);
+    var t = (map && map[member]) || 0;
+    var s = spokenMap(room)[member] || 0;
+    if (s > t) return { at: s, bySpeak: true };
+    return { at: t, bySpeak: false };
+  }
 
   /* 그 글을 아직 읽지 않은 참여자 수 — 작성자 본인은 빼고 셉니다. */
   function unreadCount(msg, map) {
@@ -539,8 +600,8 @@
     for (var i = 0; i < members.length; i++) {
       var who = members[i];
       if (who === msg.author) continue;
-      var t = reads[who];
-      if (!t || t < at) n += 1;
+      var mark = readMarkFor(msg.room, who, reads);
+      if (!mark.at || mark.at < at) n += 1;
     }
     return n;
   }
@@ -611,9 +672,10 @@
      · 바깥을 누르거나 Esc·스크롤·다시 그리기에서 조용히 닫힙니다. */
   var READPOP = { node: null, badge: null, id: '' };
 
-  /* 한 글의 읽음/안 읽음 명단 — 읽음 현황을 아직 못 받았으면 known=false */
+  /* 한 글의 읽음/안 읽음 명단 — 읽음 현황을 아직 못 받았으면 known=false
+     v48: 발언으로 확인된 읽음(bySpeak)을 따로 모아 화면에 표시합니다. */
   function readPeople(msg) {
-    var out = { read: [], unread: [], at: Date.parse(msg.created_at), known: false };
+    var out = { read: [], unread: [], speak: [], at: Date.parse(msg.created_at), known: false };
     var reads = readMapFor(msg.room);
     if (!reads || isNaN(out.at)) return out;
     out.known = true;
@@ -621,9 +683,13 @@
     for (var i = 0; i < members.length; i++) {
       var who = members[i];
       if (who === msg.author) continue;          /* 작성자는 세지 않습니다 */
-      var t = reads[who];
-      if (t && t >= out.at) out.read.push(who);
-      else out.unread.push(who);
+      var mark = readMarkFor(msg.room, who, reads);
+      if (mark.at && mark.at >= out.at) {
+        out.read.push(who);
+        if (mark.bySpeak) out.speak.push(who);
+      } else {
+        out.unread.push(who);
+      }
     }
     return out;
   }
@@ -690,6 +756,13 @@
     } else {
       node.appendChild(row('읽음', info.read, 'is-read'));
       node.appendChild(row('안 읽음', info.unread, 'is-unread'));
+      if (info.speak && info.speak.length) {
+        var note = document.createElement('p');
+        note.className = 'read-pop-note';
+        note.textContent = info.speak.map(readPopName).join(' · ') +
+          ' — 이 글 뒤에 이 방에서 발언해 읽음으로 봅니다';
+        node.appendChild(note);
+      }
     }
 
     var foot = document.createElement('p');
@@ -789,6 +862,34 @@
       if (e && (e.status === 404 || e.status === 401 || e.status === 403)) READ.off = true;
       /* 그 밖의 오류는 조용히 무시 — 앱 동작에는 영향 없음 */
     });
+  }
+
+  /* ---------------- 💬 v48: 전송 시 작성자 읽음 upsert ----------------
+     글을 올린 사람의 office_reads 행도 같이 올립니다. 예전에는 '그 방을 보고 있는 기기'
+     (ME) 것만 올라서, 서버로 직접 올린 글이나 다른 기기의 글은 작성자 행이 비어 있었습니다.
+     올린 사람은 방금 그 글을 쓴 것이므로 읽음으로 기록해도 맞습니다. */
+  function markAuthorRead(room, member, atIso) {
+    if (!SB.connected || READ.off || !room || !member) return Promise.resolve(false);
+    var stamp = atIso || new Date().toISOString();
+    var t = Date.parse(stamp);
+    if (!isNaN(t)) {
+      if (member === ME.id) READ.mine[room] = Math.max(READ.mine[room] || 0, t);
+      if (READ.byRoom[room] && (READ.byRoom[room][member] || 0) < t) READ.byRoom[room][member] = t;
+    }
+    return sbRequest('/rest/v1/office_reads?on_conflict=room,member', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: { room: room, member: member, last_read_at: stamp }
+    }).catch(function (e) {
+      if (e && (e.status === 404 || e.status === 401 || e.status === 403)) READ.off = true;
+      return false;
+    });
+  }
+
+  /* 서버가 돌려준 created_at 이 있으면 그 시각을, 없으면 글의 시각을 씨습니다. */
+  function serverStamp(res, msg) {
+    var row = Array.isArray(res) ? res[0] : res;
+    return (row && row.created_at) || (msg && msg.created_at) || new Date().toISOString();
   }
 
   /* ---------------- chat ---------------- */
@@ -897,6 +998,7 @@
   function addMessage(msg) {
     state.messages.push(msg);
     state.messages.sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
+    invalidateSpoken();          /* 새 발언 → 발언 기준 읽음 보정 다시 계산 */
     save();
     if (msg.room === state.room) renderChat();
     updateMap();
@@ -940,7 +1042,9 @@
     }
 
     if (!photo) {
-      insertMessage(msg, false).then(function () {
+      insertMessage(msg, false).then(function (res) {
+        /* v48: 작성자(대표님) 읽음 행도 함께 upsert — 다른 기기의 배지에서 작성자가 빠집니다 */
+        markAuthorRead(msg.room, msg.author, serverStamp(res, msg));
         flashServer('ok');
       }).catch(function () {
         toast('서버 전송 실패 · 기기에는 저장했어요');
@@ -954,11 +1058,13 @@
       save();
       if (msg.room === state.room) renderChat();
       return insertMessage(msg, true);
-    }).then(function () {
+    }).then(function (res) {
+      markAuthorRead(msg.room, msg.author, serverStamp(res, msg));
       flashServer('ok');
     }).catch(function (err) {
       /* 사진이 안 올라가도 글은 반드시 전달합니다(사진은 이 기기에 남습니다). */
-      insertMessage(msg, false).then(function () {
+      insertMessage(msg, false).then(function (res) {
+        markAuthorRead(msg.room, msg.author, serverStamp(res, msg));
         photoFallbackNote(err);
       }).catch(function () {
         toast('서버 전송 실패 · 사진과 글은 기기에 저장했어요', 3600);
@@ -1557,7 +1663,8 @@
       owner: PEOPLE[r.owner] ? r.owner : 'boss',
       done: !!r.done,
       due_date: r.due_date || '',
-      created_at: r.created_at || new Date().toISOString()
+      created_at: r.created_at || new Date().toISOString(),
+      updated_at: r.updated_at || ''
     };
   }
 
@@ -1673,8 +1780,10 @@
     if (!el.taskOpenList || !el.taskDoneList) return;
 
     var f = state.taskFilter || 'all';
-    var openAll = state.tasks.filter(function (t) { return !t.done; });
-    var doneAll = state.tasks.filter(function (t) { return t.done; });
+    /* v48: [결재] 접두어가 붙은 행은 결재함 몫이라 할 일 목록에서는 뺍니다. */
+    var plain = state.tasks.filter(function (t) { return !apvParse(t.title); });
+    var openAll = plain.filter(function (t) { return !t.done; });
+    var doneAll = plain.filter(function (t) { return t.done; });
     var open = openAll.filter(function (t) { return taskMatchesFilter(t, f); }).sort(byDueThenCreated);
     var done = doneAll.filter(function (t) { return taskMatchesFilter(t, f); })
       .sort(function (a, b) { return byCreated(b, a); });
@@ -1868,17 +1977,20 @@
     });
     list.sort(byCreated);
     var sig = list.map(function (t) {
-      return t.id + ':' + (t.done ? 1 : 0) + ':' + (t.unsynced ? 1 : 0) + ':' + t.title + ':' + (t.owner || '') + ':' + (t.due_date || '');
+      return t.id + ':' + (t.done ? 1 : 0) + ':' + (t.unsynced ? 1 : 0) + ':' + t.title + ':' + (t.owner || '') + ':' + (t.due_date || '') + ':' + (t.updated_at || '');
     }).join('|');
     state.tasks = list;
-    if (sig === taskSig) return;
+    if (sig === taskSig) { seedApprovals(); return; }
     renderTasks();
+    renderApprovals();
+    renderAskList();
+    seedApprovals();
   }
 
   function pullTasks() {
     if (!SB.connected) return Promise.resolve(false);
     var askedAt = Date.now();
-    return sbRequest('/rest/v1/office_tasks?select=id,title,owner,done,due_date,created_at&order=created_at.asc&limit=500')
+    return sbRequest('/rest/v1/office_tasks?select=id,title,owner,done,due_date,created_at,updated_at&order=created_at.asc&limit=500')
       .then(function (rows) {
         if (!Array.isArray(rows)) return false;
         /* 방금 내가 보낸 쓰기보다 먼저 떠난 조회는 옛 값이므로 화면에 반영하지 않습니다 */
@@ -1888,7 +2000,358 @@
       });
   }
 
-  /* ---------------- crew ---------------- */
+  /* ---------------- ✅ 결재함 (v48) ----------------
+     office_tasks 한 테이블만 씁니다(새 SQL 없음).
+       · 대기 안건  : title = '[결재] 안건'      · owner = 'boss'  · done = false
+       · 승인/보류/반려 : title = '[결재✓|⏸|✕] 안건' · owner = 처리한 비서 · done = true
+       · 처리 시각  : updated_at
+     할 일 화면은 위 접두어가 붙은 행을 걸러 내므로 일반 할 일과 섞이지 않습니다. */
+
+  function apvParse(title) {
+    var m = APV_RE.exec(String(title || ''));
+    if (!m) return null;
+    return {
+      mark: m[1] || '',
+      state: APV_MARK_STATE[m[1] || ''] || 'pending',
+      title: String(title).slice(m[0].length).replace(/^\s+/, '') || '(제목 없음)'
+    };
+  }
+
+  function apvStateOf(t) {
+    var p = apvParse(t && t.title);
+    return p ? APV[p.state] : null;
+  }
+
+  function apvPendingList() {
+    return state.tasks.filter(function (t) {
+      var p = apvParse(t.title);
+      return p && p.state === 'pending';
+    }).sort(byCreated);
+  }
+
+  function apvDoneList() {
+    return state.tasks.filter(function (t) {
+      var p = apvParse(t.title);
+      return p && p.state !== 'pending';
+    }).sort(function (a, b) { return byCreated(b, a); });
+  }
+
+  /* 12/01 08:20 — 처리 시각·안건 등록 시각 표기 */
+  function apvStamp(isoStr) {
+    if (!isoStr) return '';
+    var d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  /* 처리한 사람 표기 — 할 일의 '대표님 결정' 대신 사람 이름으로 */
+  function apvWho(id) {
+    if (PEOPLE[id]) return pnameOf(id);
+    return ownerLabel(id);
+  }
+
+  function apvCountText() {
+    var wait = apvPendingList().length;
+    var done = apvDoneList();
+    var ok = 0;
+    var held = 0;
+    done.forEach(function (t) {
+      var p = apvParse(t.title);
+      if (!p) return;
+      if (p.state === 'approved') ok += 1;
+      else held += 1;
+    });
+    return { wait: wait, done: done.length, ok: ok, held: held };
+  }
+
+  /* 메뉴·대시보드·PC 패널에 같은 숫자를 한 번에 칠합니다. */
+  function paintApvCounts() {
+    var c = apvCountText();
+    if (el.apvMenuBadge) {
+      el.apvMenuBadge.textContent = String(c.wait);
+      el.apvMenuBadge.title = '대표님 결정 대기 ' + c.wait + '건';
+    }
+    if (el.apvStatWait) el.apvStatWait.textContent = String(c.wait);
+    if (el.apvStatOk) el.apvStatOk.textContent = String(c.ok);
+    if (el.apvStatHold) el.apvStatHold.textContent = String(c.held);
+    if (el.apvWaitChip) el.apvWaitChip.textContent = c.wait + '건';
+    if (el.apvDoneChip) el.apvDoneChip.textContent = c.done + '건';
+    if (el.askChip) el.askChip.textContent = c.wait + '건';
+    if (el.apvSourceChip) {
+      el.apvSourceChip.textContent = SB.connected ? '서버 동기화' : '기기 저장';
+      el.apvSourceChip.className = 'chip ' + (SB.connected ? 'chip-ok' : 'chip-soft');
+    }
+    if (el.apvHeroNote) {
+      el.apvHeroNote.textContent = SB.connected
+        ? 'office_tasks 에 바로 기록되고 4기기와 맞춰집니다 · 처리한 안건은 [되돌리기]로 다시 열 수 있습니다.'
+        : '기기에만 저장 중 · AI 서버를 연결하면 4기기와 함께 쓰고, 같은 office_tasks 를 그대로 씁니다.';
+    }
+  }
+
+  /* 안건 한 줄 — 대기면 [승인][보류][반려], 처리했으면 결과·시각·담당과 [되돌리기] */
+  function apvRow(t, bucket) {
+    var p = apvParse(t.title);
+    var st = APV[(p && p.state) || 'pending'];
+    var li = document.createElement('li');
+    li.className = 'apv-item st-' + st.key;
+    li.setAttribute('data-apv-id', t.id);
+
+    var top = document.createElement('div');
+    top.className = 'apv-top';
+
+    var chip = document.createElement('span');
+    chip.className = st.chip + ' apv-chip';
+    chip.textContent = st.mark ? st.mark + ' ' + st.label : '⏳ ' + st.label;
+    top.appendChild(chip);
+
+    var titleEl = document.createElement('p');
+    titleEl.className = 'apv-title';
+    titleEl.textContent = p ? p.title : String(t.title || '');
+    top.appendChild(titleEl);
+    li.appendChild(top);
+
+    var meta = document.createElement('p');
+    meta.className = 'apv-meta';
+    var bits = [];
+    if (st.key === 'pending') {
+      bits.push('올린 때 ' + (apvStamp(t.created_at) || '기록 없음'));
+    } else {
+      bits.push('처리 ' + (apvStamp(t.updated_at) || apvStamp(t.created_at) || '기록 없음'));
+      bits.push('담당 ' + apvWho(t.owner));
+    }
+    if (t.unsynced) bits.push('기기에만');
+    meta.textContent = bits.join(' · ');
+    li.appendChild(meta);
+
+    var acts = document.createElement('div');
+    acts.className = 'apv-actions';
+    if (bucket === 'wait') {
+      [['approved', '승인', 'ok'], ['hold', '보류', 'hold'], ['rejected', '반려', 'no']].forEach(function (b) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'apv-btn ' + b[2];
+        btn.setAttribute('data-apv-decide', b[0]);
+        btn.setAttribute('aria-label', (p ? p.title : t.title) + ' ' + b[1]);
+        btn.textContent = b[1];
+        acts.appendChild(btn);
+      });
+    } else {
+      var undo = document.createElement('button');
+      undo.type = 'button';
+      undo.className = 'apv-btn undo';
+      undo.setAttribute('data-apv-reopen', '1');
+      undo.textContent = '되돌리기';
+      acts.appendChild(undo);
+    }
+    li.appendChild(acts);
+    return li;
+  }
+
+  function apvEmptyRow(text) {
+    var li = document.createElement('li');
+    li.className = 'apv-empty';
+    li.textContent = text;
+    return li;
+  }
+
+  function renderApprovals() {
+    if (!el.apvWaitList || !el.apvDoneList) return;
+    var wait = apvPendingList();
+    var done = apvDoneList();
+
+    el.apvWaitList.innerHTML = '';
+    if (wait.length) {
+      wait.forEach(function (t) { el.apvWaitList.appendChild(apvRow(t, 'wait')); });
+    } else {
+      el.apvWaitList.appendChild(apvEmptyRow(apvDoneList().length
+        ? '결정을 기다리는 안건이 없습니다. 새 안건을 올리거나 처리 완료에서 되돌릴 수 있어요.'
+        : '아직 안건이 없습니다. 위에 한 줄 올리면 대표님 결정 대기로 들어갑니다.'));
+    }
+
+    el.apvDoneList.innerHTML = '';
+    if (done.length) {
+      done.forEach(function (t) { el.apvDoneList.appendChild(apvRow(t, 'done')); });
+    } else {
+      el.apvDoneList.appendChild(apvEmptyRow('처리한 안건이 아직 없습니다.'));
+    }
+
+    paintApvCounts();
+    renderAskList();
+    renderPcSide();
+  }
+
+  /* 대시보드 '대표님 결정 대기' — 결재함의 대기 안건을 그대로 보여 줍니다. */
+  function renderAskList() {
+    if (!el.askList) return;
+    var wait = apvPendingList();
+    el.askList.innerHTML = '';
+    if (!wait.length) {
+      var li = document.createElement('li');
+      li.className = 'ask-empty';
+      li.textContent = '결정을 기다리는 안건이 없습니다.';
+      el.askList.appendChild(li);
+    } else {
+      wait.slice(0, 4).forEach(function (t) {
+        var p = apvParse(t.title);
+        var row = document.createElement('li');
+        var b = document.createElement('b');
+        b.textContent = p ? p.title : t.title;
+        var s = document.createElement('span');
+        s.textContent = '올린 때 ' + (apvStamp(t.created_at) || '기록 없음') + ' · 결재함에서 승인·보류·반려';
+        row.appendChild(b);
+        row.appendChild(s);
+        row.addEventListener('click', function () { setView('approval'); });
+        el.askList.appendChild(row);
+      });
+    }
+    if (el.askNote) {
+      el.askNote.textContent = wait.length
+        ? '결재함에서 [승인]·[보류]·[반려] 한 번이면 끝납니다.'
+        : '새 안건은 결재함에서 올릴 수 있습니다.';
+    }
+    if (el.askChip) el.askChip.textContent = wait.length + '건';
+  }
+
+  /* 결정 한 번 — 화면 먼저, 서버 반영 실패하면 되돌립니다. */
+  function decideApproval(t, key) {
+    var cur = liveTask(t);
+    var p = apvParse(cur.title);
+    var st = APV[key];
+    if (!p || !st || st.key === 'pending') return;
+    var prev = { title: cur.title, owner: cur.owner, done: cur.done, updated_at: cur.updated_at };
+    var by = PEOPLE[ME.id] ? ME.id : 'boss';
+    cur.title = '[결재' + st.mark + '] ' + p.title;
+    cur.owner = by;
+    cur.done = true;
+    cur.updated_at = new Date().toISOString();
+    renderApprovals();
+    renderTasks();
+
+    function rollback(why) {
+      cur.title = prev.title;
+      cur.owner = prev.owner;
+      cur.done = prev.done;
+      cur.updated_at = prev.updated_at;
+      renderApprovals();
+      renderTasks();
+      toast(why);
+    }
+
+    if (cur.unsynced || !SB.connected) {
+      toast('[' + st.label + '] 기기에만 기록했어요 · 서버를 연결하면 4인방에 전달됩니다', 3000);
+      return;
+    }
+    taskWrite(sbPatch('office_tasks', cur.id, {
+      title: cur.title, owner: cur.owner, done: true, updated_at: cur.updated_at
+    })).then(function () {
+      toast(p.title + ' → [' + st.label + '] · ' + apvWho(by) + ' 처리로 기록했어요', 3200);
+      pullTasks().catch(function () {});
+    }).catch(function () {
+      rollback('서버 반영 실패 · 연결을 확인해 주세요');
+    });
+  }
+
+  /* 되돌리기 — 대기 상태로 되돌리고 대표님 결정 대기로 올립니다. */
+  function reopenApproval(t) {
+    var cur = liveTask(t);
+    var p = apvParse(cur.title);
+    if (!p || p.state === 'pending') return;
+    var prev = { title: cur.title, owner: cur.owner, done: cur.done, updated_at: cur.updated_at };
+    cur.title = '[결재] ' + p.title;
+    cur.owner = 'boss';
+    cur.done = false;
+    cur.updated_at = new Date().toISOString();
+    renderApprovals();
+    renderTasks();
+    if (cur.unsynced || !SB.connected) { toast('대기로 되돌렸어요 · 기기에만'); return; }
+    taskWrite(sbPatch('office_tasks', cur.id, {
+      title: cur.title, owner: cur.owner, done: false, updated_at: cur.updated_at
+    })).then(function () {
+      toast('대기로 되돌렸어요');
+      pullTasks().catch(function () {});
+    }).catch(function () {
+      cur.title = prev.title;
+      cur.owner = prev.owner;
+      cur.done = prev.done;
+      cur.updated_at = prev.updated_at;
+      renderApprovals();
+      renderTasks();
+      toast('서버 반영 실패 · 연결을 확인해 주세요');
+    });
+  }
+
+  function addApproval(text) {
+    var body = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!body) return;
+    body = body.replace(/^\[결재[✓⏸✕]?\]\s*/, '');      /* 붙여 넣은 접두어는 한 번 벗깁니다 */
+    var t = {
+      id: uid(),
+      title: '[결재] ' + body.slice(0, 300),
+      owner: 'boss',
+      done: false,
+      due_date: '',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    state.tasks.push(t);
+    renderApprovals();
+    renderTasks();
+    if (!SB.connected) {
+      t.unsynced = true;
+      toast('안건을 올렸어요 · 기기에만 저장(서버 연결 시 4인방 공유)');
+      return;
+    }
+    taskWrite(sbInsert('office_tasks', { id: t.id, title: t.title, owner: 'boss', done: false, due_date: null }))
+      .then(function () {
+        pullTasks().catch(function () {});
+        toast('안건을 올렸어요 · 대표님 결정 대기로 들어갔습니다');
+      })
+      .catch(function () {
+        t.unsynced = true;
+        renderApprovals();
+        toast('서버 저장 실패 · 이 기기에만 담아 뒀어요');
+      });
+  }
+
+  /* 첫 배포 기기에서 대표님 결정 대기 3건을 한 번만 올립니다(이미 있으면 아무 것도 하지 않음). */
+  function seedApprovals() {
+    if (!state.tasks.length) return;
+    /* 이미 [결재] 안건이 있으면(다른 기기가 먼저 올렸어도) 아무 것도 하지 않습니다. */
+    if (state.tasks.some(function (t) { return apvParse(t.title); })) return;
+    var done = false;
+    try { done = localStorage.getItem(APV_SEED_KEY) === '1'; } catch (e) { done = false; }
+    if (done) return;
+    try { localStorage.setItem(APV_SEED_KEY, '1'); } catch (e) { /* ignore */ }
+    var made = [];
+    APV_SEED.forEach(function (text, i) {
+      var t = {
+        id: uid(),
+        title: '[결재] ' + text,
+        owner: 'boss',
+        done: false,
+        due_date: '',
+        created_at: new Date(Date.now() + i * 1000).toISOString(),
+        updated_at: new Date().toISOString(),
+        unsynced: !SB.connected
+      };
+      state.tasks.push(t);
+      made.push(t);
+    });
+    renderApprovals();
+    renderTasks();
+    if (!SB.connected) return;
+    var pending = made.length;
+    made.forEach(function (t) {
+      sbInsert('office_tasks', { id: t.id, title: t.title, owner: 'boss', done: false, due_date: null })
+        .then(function () { t.unsynced = false; })
+        .catch(function () { t.unsynced = true; })
+        .then(function () {
+          pending -= 1;
+          if (pending === 0) { renderApprovals(); pullTasks().catch(function () {}); }
+        });
+    });
+  }
+
   function renderCrew() {
     var row = el.crewRow;
     row.innerHTML = '';
@@ -3146,10 +3609,8 @@
     if (!SB.connected) { stopPolling(); return; }
     SB.tick += 1;
     pullMessages().catch(function () {});
-    /* 할 일 탭을 보고 있을 때는 매번, 다른 화면에서는 5번에 한 번(약 30초)만 맞춥니다 */
-    if (state.view === 'tasks' || SB.tick % 5 === 0) pullTasks().catch(function () {});
-    /* AI 한도는 그 화면을 볼 때만, 그것도 3번에 한 번(약 18초)만 확인합니다 */
-    if (state.view === 'quota' && SB.tick % 3 === 0) pullQuotas().catch(function () {});
+    /* 할 일·결재함 탭을 보고 있을 때는 매번, 다른 화면에서는 5번에 한 번(약 30초)만 맞춥니다 */
+    if (state.view === 'tasks' || state.view === 'approval' || SB.tick % 5 === 0) pullTasks().catch(function () {});
     /* 회의실 채팅이 화면에 보일 때만(회의실 탭·PC 2단) 읽음 기록·현황을 맞춥니다(각각 20초에 한 번 이내). */
     if (chatVisible()) {
       markRead(state.room);
@@ -3232,6 +3693,7 @@
     });
     if (changed) {
       state.messages.sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
+      invalidateSpoken();      /* 새 글 → 발언 기준 읽음 보정 다시 계산 */
       save();
       if (chatVisible()) {
         /* 방을 보고 있는 중에 새 글이 왔으면 읽음으로 남기고(숨은 탭이면 내부에서 건너뜀)
@@ -3248,7 +3710,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v47';
+  var APP_VERSION = 'v48';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -4293,6 +4755,8 @@
   function openModal() {
     el.sbUrl.value = state.supabase.url || '';
     el.sbKey.value = state.supabase.key || '';
+    if (el.sbMember) el.sbMember.value = ME.id;
+    if (el.meNote) el.meNote.textContent = pnameOf(ME.id);
     el.serverModal.hidden = false;
     if (SB.connected) {
       setServerState('ok');
@@ -4364,197 +4828,6 @@
     });
   }
 
-  /* ---------------- 🔋 AI 한도 ---------------- */
-  /* 4인방이 쓰는 앱(AI) 한도를 사람이 보고 갱신하는 표입니다.
-     Supabase office_ai_quotas 가 있으면 4기기와 같이 맞추고,
-     테이블이 없거나(404) 응답이 없으면 이 브라우저(localStorage)만 씁니다. */
-  var QUOTA_LEVELS = [
-    { key: 'free',  label: '여유', min: 70, preset: 100, cls: 'qs-free' },
-    { key: 'watch', label: '주의', min: 40, preset: 60,  cls: 'qs-watch' },
-    { key: 'near',  label: '임박', min: 1,  preset: 20,  cls: 'qs-near' },
-    { key: 'out',   label: '소진', min: 0,  preset: 0,   cls: 'qs-out' }
-  ];
-
-  /* 4인방 모두 Free plan. 리셋은 사람이 보는 값이라 문장으로 적습니다.
-     ChatGPT·Codex(v39)는 플랜을 앱이 알 수 없으므로 ‘플랜 미확인’으로 두고,
-     대표님이 ✏️ 수정으로 실제 값(플랜·리셋 시각·잔여 %)을 적어 두는 자리입니다. */
-  var QUOTA_DEFAULTS = {
-    director: { plan: 'Free plan', reset: '보통 매일 자정~새벽 사이 초기화', pct: 85, memo: '지휘·원고 검수 우선' },
-    jju1:     { plan: 'Free plan', reset: '매일 새벽 4시 전후 초기화',       pct: 80, memo: '1번 채널·유튜브 대본' },
-    jju2:     { plan: 'Free plan', reset: '매일 새벽 초기화',                 pct: 75, memo: '2번 채널·1688 서칭' },
-    jju3:     { plan: 'Free plan', reset: '매일 새벽 초기화',                 pct: 90, memo: '3번 채널·업리카 대응' },
-    chatgpt:  { plan: 'ChatGPT · 플랜 미확인', reset: '앱 → 설정에서 한도·리셋 확인', pct: 100, memo: '대화·자료 조사 — 화면 보고 ✏️ 수정으로 맞추기' },
-    codex:    { plan: 'Codex · 플랜 미확인',   reset: 'ChatGPT 플랜 한도에 포함(계정별 상이)', pct: 100, memo: '코드·스크립트 — 화면 보고 ✏️ 수정으로 맞추기' }
-  };
-
-  var QUOTA = { source: 'local', sourceLabel: '기기 저장', loading: false, pulled: false };
-
-  function quotaClampPct(v) {
-    var n = Math.round(Number(v));
-    if (isNaN(n)) n = 0;
-    return Math.max(0, Math.min(100, n));
-  }
-
-  function quotaLevelKey(pct) {
-    var p = quotaClampPct(pct);
-    for (var i = 0; i < QUOTA_LEVELS.length; i++) {
-      if (p >= QUOTA_LEVELS[i].min) return QUOTA_LEVELS[i].key;
-    }
-    return 'out';
-  }
-
-  function quotaLevel(key) {
-    for (var i = 0; i < QUOTA_LEVELS.length; i++) {
-      if (QUOTA_LEVELS[i].key === key) return QUOTA_LEVELS[i];
-    }
-    return QUOTA_LEVELS[QUOTA_LEVELS.length - 1];
-  }
-
-  function quotaDefault(id) {
-    var d = QUOTA_DEFAULTS[id] || { plan: 'Free plan', reset: '매일 새벽 초기화', pct: 80, memo: '' };
-    return { id: id, plan: d.plan, reset: d.reset, pct: quotaClampPct(d.pct), memo: d.memo, updated_at: '' };
-  }
-
-  function quotaNorm(id, q) {
-    var d = quotaDefault(id);
-    if (!q || typeof q !== 'object') return d;
-    var rawPct = (q.pct !== undefined && q.pct !== null) ? q.pct : q.percent;
-    return {
-      id: id,
-      plan: String(q.plan || d.plan).slice(0, 60),
-      reset: String(q.reset || q.reset_note || d.reset).slice(0, 80),
-      pct: quotaClampPct(rawPct === undefined || rawPct === null ? d.pct : rawPct),
-      memo: String(q.memo || '').slice(0, 120),
-      updated_at: q.updated_at || ''
-    };
-  }
-
-  function normalizeQuotaList(list) {
-    var map = {};
-    (Array.isArray(list) ? list : []).forEach(function (q) {
-      if (!q) return;
-      var id = q.id || q.crew_id;
-      if (QUOTA_IDS.indexOf(id) === -1) return;
-      map[id] = quotaNorm(id, q);
-    });
-    return QUOTA_IDS.map(function (id) { return map[id] || quotaDefault(id); });
-  }
-
-  function quotaOf(id) {
-    for (var i = 0; i < state.quotas.length; i++) {
-      if (state.quotas[i] && state.quotas[i].id === id) return state.quotas[i];
-    }
-    var d = quotaDefault(id);
-    state.quotas.push(d);
-    return d;
-  }
-
-  function quotaStamp(isoStr) {
-    if (!isoStr) return '아직 갱신 전';
-    var d = new Date(isoStr);
-    if (isNaN(d.getTime())) return '아직 갱신 전';
-    var now = new Date();
-    var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-    var same = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    return same ? ('오늘 ' + hm + ' 갱신') : ((d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm + ' 갱신');
-  }
-
-  function quotaName(id) {
-    return isToolId(id) ? AI_TOOLS[id].name : pname(PEOPLE[id]);
-  }
-
-  /* ids 를 주면 그 묶음만 셀니다. 인자가 없으면 전체(4인방 + ChatGPT·Codex) */
-  function quotaReadyCount(ids) {
-    var list = ids || QUOTA_IDS;
-    return state.quotas.filter(function (q) {
-      return list.indexOf(q.id) !== -1 && quotaLevelKey(q.pct) === 'free';
-    }).length;
-  }
-
-  function quotaAvg(ids) {
-    var list = ids || QUOTA_IDS;
-    var sum = 0;
-    list.forEach(function (id) { sum += quotaOf(id).pct; });
-    return list.length ? Math.round(sum / list.length) : 0;
-  }
-
-  /* 40% 이상 남은 것 중 잔여율이 가장 높은 것 — 없으면 null.
-     기본은 4인방(CREW_IDS)이고, AI_TOOL_IDS 를 넘기면 외부 AI 중에서 찾습니다. */
-  function quotaBest(ids) {
-    var best = null;
-    (ids || CREW_IDS).forEach(function (id) {
-      var q = quotaOf(id);
-      if (q.pct < 40) return;
-      if (!best || q.pct > best.pct) best = q;
-    });
-    return best;
-  }
-
-  function setQuotaSource(kind, label) {
-    QUOTA.source = kind;
-    QUOTA.sourceLabel = label;
-    if (!el.quotaSourceChip) return;
-    el.quotaSourceChip.textContent = label;
-    el.quotaSourceChip.className = 'chip ' + (kind === 'server' ? 'chip-ok' : 'chip-soft');
-  }
-
-  function renderQuota() {
-    state.quotas = normalizeQuotaList(state.quotas);
-    renderPcSide();
-    /* 상단 요약은 4인방 기준 — AI 비서 릴레이는 사람 사이에서만 고릅니다. */
-    var ready = quotaReadyCount(CREW_IDS);
-    var total = CREW_IDS.length;
-    var avg = quotaAvg(CREW_IDS);
-    var best = quotaBest(CREW_IDS);
-    /* 전체 한도 현황은 ChatGPT·Codex 까지 6건으로 따로 표기합니다. */
-    var allReady = quotaReadyCount(QUOTA_IDS);
-    var allAvg = quotaAvg(QUOTA_IDS);
-    var toolBest = quotaBest(AI_TOOL_IDS);
-
-    if (el.quotaStatReady) el.quotaStatReady.textContent = ready + '/' + total;
-    if (el.quotaStatAvg) el.quotaStatAvg.textContent = avg + '%';
-    if (el.quotaStatRelay) el.quotaStatRelay.textContent = best ? PEOPLE[best.id].name : '없음';
-    if (el.quotaMenuBadge) {
-      el.quotaMenuBadge.textContent = ready + '/' + total;
-      el.quotaMenuBadge.title = '4인방 여유 ' + ready + '/' + total +
-        ' · 전체 ' + QUOTA_IDS.length + '건 중 여유 ' + allReady + '건';
-    }
-    if (el.quotaAllNote) {
-      el.quotaAllNote.innerHTML = '전체 <b>' + QUOTA_IDS.length + '건</b> · 여유 <b>' + allReady +
-        '건</b> · 평균 잔여 <b>' + allAvg + '%</b> — ChatGPT·Codex 포함, 4인방 ' + ready + '/' + total;
-    }
-
-    if (el.quotaReadyChip) {
-      el.quotaReadyChip.textContent = ready + '명 여유';
-      el.quotaReadyChip.className = 'chip ' + (ready >= 3 ? 'chip-ok' : (ready >= 1 ? 'chip-warn' : 'chip-danger'));
-      el.quotaReadyChip.title = '4인방 기준 · 전체 ' + QUOTA_IDS.length + '건 중 여유 ' + allReady + '건';
-    }
-    if (el.quotaRelayText) {
-      var toolTail = toolBest
-        ? (' 외부 AI로는 ' + quotaName(toolBest.id) + ' ' + toolBest.pct + '%가 남아 있습니다.')
-        : '';
-      if (best) {
-        el.quotaRelayText.innerHTML = '<b>' + dlEsc(pname(PEOPLE[best.id])) + '</b> 잔여 <b>' + best.pct +
-          '%</b> · 4인방 평균 ' + avg + '% — 다음 원고·지시는 이쪽으로 넘기면 됩니다.' + dlEsc(toolTail);
-      } else {
-        el.quotaRelayText.textContent = '4인방 중 40% 이상 남은 사람이 없습니다. 초기화를 기다리거나 대표님이 직접 처리해 주세요.' + toolTail;
-      }
-    }
-
-    var wrapEl = el.quotaCards;
-    if (!wrapEl) return;
-    wrapEl.innerHTML = '';
-    QUOTA_GROUPS.forEach(function (g) {
-      var head = document.createElement('p');
-      head.className = 'quota-group';
-      head.setAttribute('data-quota-group', g.ids.join(','));
-      head.innerHTML = '<span class="quota-group-name">' + g.label + '</span>' +
-        '<span class="quota-group-hint">' + g.hint + ' · ' + g.ids.length + '건</span>';
-      wrapEl.appendChild(head);
-      g.ids.forEach(function (id) { wrapEl.appendChild(quotaCard(id)); });
-    });
-  }
-
   /* ---------------- PC 오피스 현황 패널 (v39) --------------
      PC(1024px 이상)에서만 보이는 왼쪽 패널을 채웁니다.
      폰(1023px 이하)에서는 CSS 로 숨겨지므로, 값만 미리 맞춰 두면 됩니다. */
@@ -4593,8 +4866,8 @@
       });
     }
 
-    /* ② 오늘 할 일 — 진행 중인 것 중 마감이 가까운 3건 */
-    var open = state.tasks.filter(function (t) { return !t.done; });
+    /* ② 오늘 할 일 — 진행 중인 것 중 마감이 가까운 3건(결재 안건은 결재함 몫이라 뺍니다) */
+    var open = state.tasks.filter(function (t) { return !t.done && !apvParse(t.title); });
     var taskNote = document.getElementById('pcTaskNote');
     if (taskNote) taskNote.textContent = open.length + '건';
     var taskBox = document.getElementById('pcTasks');
@@ -4617,349 +4890,30 @@
       }
     }
 
-    /* ③ AI 한도 — 4인방 잔여율 게이지 */
-    var qBox = document.getElementById('pcQuota');
-    if (qBox) {
-      qBox.innerHTML = '';
-      CREW_IDS.forEach(function (id) {
-        var q = quotaOf(id);
-        var lv = quotaLevelKey(q.pct);
-        var barCls = lv === 'free' ? '' : (lv === 'watch' ? 'warn' : 'danger');
-        var row = document.createElement('div');
-        row.className = 'pc-quota-row';
-        row.setAttribute('data-pc-quota', id);
-        row.innerHTML = '<span class="pc-quota-name">' + dlEsc(PEOPLE[id].name) + '</span>' +
-          '<span class="pc-quota-bar"><i class="' + barCls + '" style="width:' + q.pct + '%"></i></span>' +
-          '<span class="pc-quota-pct">' + q.pct + '%</span>';
-        qBox.appendChild(row);
-      });
-    }
-    var qNote = document.getElementById('pcQuotaNote');
-    if (qNote) qNote.textContent = '여유 ' + quotaReadyCount(CREW_IDS) + '/' + CREW_IDS.length;
-  }
-
-  function quotaFormHtml(q) {
-    var lvKey = quotaLevelKey(q.pct);
-    var statusBtns = QUOTA_LEVELS.map(function (l) {
-      return '<button type="button" class="quota-opt" data-quota-status="' + l.key + '" aria-pressed="' +
-        (l.key === lvKey ? 'true' : 'false') + '">' + l.label + '</button>';
-    }).join('');
-    var presets = [100, 75, 50, 25, 0].map(function (n) {
-      return '<button type="button" class="quota-pct-btn" data-quota-preset="' + n + '">' + n + '%</button>';
-    }).join('');
-    return '' +
-      '<div class="quota-edit-grid">' +
-        '<label class="quota-field"><span>플랜명</span>' +
-          '<input type="text" data-quota-input="plan" maxlength="60" value="' + dlEsc(q.plan) + '" placeholder="예: Free plan"></label>' +
-        '<label class="quota-field"><span>리셋 시각</span>' +
-          '<input type="text" data-quota-input="reset" maxlength="80" value="' + dlEsc(q.reset) + '" placeholder="예: 매일 새벽 4시 전후 초기화"></label>' +
-      '</div>' +
-      '<div class="quota-set">' +
-        '<span class="quota-set-label">상태</span>' +
-        '<div class="quota-opts" role="group" aria-label="상태 선택">' + statusBtns + '</div>' +
-      '</div>' +
-      '<div class="quota-set">' +
-        '<span class="quota-set-label">잔여 한도 <b data-quota-range-val>' + q.pct + '%</b></span>' +
-        '<div class="quota-pcts" role="group" aria-label="잔여율 빠른 선택">' + presets + '</div>' +
-        '<input class="quota-range" type="range" min="0" max="100" step="5" value="' + q.pct + '" data-quota-range aria-label="잔여 한도 퍼센트">' +
-      '</div>' +
-      '<label class="quota-field quota-field-wide"><span>메모</span>' +
-        '<input type="text" data-quota-input="memo" maxlength="120" value="' + dlEsc(q.memo) + '" placeholder="예: 원고 검수 우선"></label>' +
-      '<div class="quota-edit-actions">' +
-        '<button type="button" class="btn primary quota-save" data-quota-save>저장</button>' +
-        '<button type="button" class="btn ghost quota-cancel" data-quota-cancel>닫기</button>' +
-      '</div>';
-  }
-
-  function quotaCard(id) {
-    var q = quotaOf(id);
-    var tool = isToolId(id);
-    var p = tool ? null : PEOPLE[id];
-    var toolInfo = tool ? AI_TOOLS[id] : null;
-    var dispName = tool ? toolInfo.name : pname(p);
-    var lvKey = quotaLevelKey(q.pct);
-    var lv = quotaLevel(lvKey);
-
-    var card = document.createElement('article');
-    card.className = 'card quota-card';
-    card.setAttribute('data-quota-id', id);
-    card.setAttribute('data-status', lvKey);
-    card.setAttribute('data-quota-kind', tool ? 'tool' : 'crew');
-
-    var head = document.createElement('div');
-    head.className = 'quota-head';
-    var av;
-    if (tool) {
-      /* 외부 AI 는 사람 얼굴 대신 서비스 배지(인라인 SVG) */
-      av = document.createElement('span');
-      av.className = 'quota-avatar ai-badge ai-' + id;
-      av.innerHTML = '<span class="avatar-face">' + TOOL_ART[id] + '</span>';
-    } else {
-      av = document.createElement('span');
-      av.className = 'map-avatar quota-avatar ' + p.cls;
-      paintAvatar(av, id);
-    }
-    head.appendChild(av);
-
-    var txt = document.createElement('div');
-    txt.className = 'quota-head-txt';
-    var nameEl = document.createElement('h3');
-    nameEl.textContent = dispName;
-    txt.appendChild(nameEl);
-    var crewInfo = null;
-    for (var ci = 0; ci < CREW.length; ci++) { if (CREW[ci].id === id) { crewInfo = CREW[ci]; break; } }
-    var roleEl = document.createElement('p');
-    roleEl.className = 'quota-role';
-    roleEl.textContent = tool ? toolInfo.role
-      : (crewInfo ? (crewInfo.device + ' · ' + crewInfo.handle) : ((p && p.device) || ''));
-    txt.appendChild(roleEl);
-    var planLine = document.createElement('p');
-    planLine.className = 'quota-plan';
-    planLine.textContent = q.plan + (q.reset ? ' · ' + q.reset : '');
-    txt.appendChild(planLine);
-    head.appendChild(txt);
-
-    var badge = document.createElement('span');
-    badge.className = 'quota-status ' + lv.cls;
-    badge.setAttribute('data-quota-badge', '1');
-    badge.textContent = lv.label;
-    head.appendChild(badge);
-    card.appendChild(head);
-
-    var gauge = document.createElement('div');
-    gauge.className = 'quota-gauge';
-    gauge.setAttribute('role', 'progressbar');
-    gauge.setAttribute('aria-label', dispName + ' 잔여 한도');
-    gauge.setAttribute('aria-valuemin', '0');
-    gauge.setAttribute('aria-valuemax', '100');
-    gauge.setAttribute('aria-valuenow', String(q.pct));
-    var fill = document.createElement('span');
-    fill.className = 'quota-gauge-fill ' + lv.cls;
-    fill.style.width = q.pct + '%';
-    gauge.appendChild(fill);
-    card.appendChild(gauge);
-
-    var nums = document.createElement('div');
-    nums.className = 'quota-nums';
-    var pctEl = document.createElement('b');
-    pctEl.className = 'quota-pct';
-    pctEl.textContent = q.pct + '%';
-    var pctCap = document.createElement('span');
-    pctCap.textContent = '잔여';
-    var updEl = document.createElement('span');
-    updEl.className = 'quota-updated';
-    updEl.textContent = quotaStamp(q.updated_at);
-    nums.appendChild(pctEl);
-    nums.appendChild(pctCap);
-    nums.appendChild(updEl);
-    card.appendChild(nums);
-
-    var memoEl = document.createElement('p');
-    memoEl.className = 'quota-memo';
-    memoEl.textContent = q.memo || '메모 없음';
-    card.appendChild(memoEl);
-
-    var foot = document.createElement('div');
-    foot.className = 'quota-foot';
-    var editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'quota-btn';
-    editBtn.setAttribute('data-quota-edit', '1');
-    editBtn.setAttribute('aria-expanded', 'false');
-    editBtn.textContent = '✏️ 수정';
-    var doneBtn = document.createElement('button');
-    doneBtn.type = 'button';
-    doneBtn.className = 'quota-btn ghost';
-    doneBtn.setAttribute('data-quota-done', '1');
-    doneBtn.textContent = '✓ 지금 확인';
-    foot.appendChild(editBtn);
-    foot.appendChild(doneBtn);
-    card.appendChild(foot);
-
-    var form = document.createElement('div');
-    form.className = 'quota-edit';
-    form.setAttribute('data-quota-form', '1');
-    form.hidden = true;
-    form.innerHTML = quotaFormHtml(q);
-    card.appendChild(form);
-
-    var range = form.querySelector('[data-quota-range]');
-    var rangeVal = form.querySelector('[data-quota-range-val]');
-    var draft = { pct: q.pct };
-
-    function paint(v) {
-      var n = quotaClampPct(v);
-      draft.pct = n;
-      var lk = quotaLevelKey(n);
-      var l = quotaLevel(lk);
-      fill.style.width = n + '%';
-      fill.className = 'quota-gauge-fill ' + l.cls;
-      pctEl.textContent = n + '%';
-      badge.textContent = l.label;
-      badge.className = 'quota-status ' + l.cls;
-      card.setAttribute('data-status', lk);
-      gauge.setAttribute('aria-valuenow', String(n));
-      if (rangeVal) rangeVal.textContent = n + '%';
-      if (range && Number(range.value) !== n) range.value = String(n);
-      form.querySelectorAll('[data-quota-status]').forEach(function (b) {
-        var on = b.getAttribute('data-quota-status') === lk;
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.classList.toggle('active', on);
-      });
-      form.querySelectorAll('[data-quota-preset]').forEach(function (b) {
-        b.classList.toggle('active', Number(b.getAttribute('data-quota-preset')) === n);
-      });
-    }
-
-    function openEdit() {
-      form.hidden = false;
-      planLine.hidden = true;
-      editBtn.setAttribute('aria-expanded', 'true');
-      editBtn.textContent = '✏️ 접기';
-      var planI = form.querySelector('[data-quota-input="plan"]');
-      var resetI = form.querySelector('[data-quota-input="reset"]');
-      var memoI = form.querySelector('[data-quota-input="memo"]');
-      if (planI) planI.value = q.plan;
-      if (resetI) resetI.value = q.reset;
-      if (memoI) memoI.value = q.memo;
-      paint(q.pct);
-      if (planI && planI.focus) { try { planI.focus(); } catch (e) {} }
-    }
-
-    function closeEdit() {
-      form.hidden = true;
-      planLine.hidden = false;
-      editBtn.setAttribute('aria-expanded', 'false');
-      editBtn.textContent = '✏️ 수정';
-      paint(q.pct);
-    }
-
-    editBtn.addEventListener('click', function () {
-      if (form.hidden) openEdit(); else closeEdit();
-    });
-
-    function commit() {
-      var planI = form.querySelector('[data-quota-input="plan"]');
-      var resetI = form.querySelector('[data-quota-input="reset"]');
-      var memoI = form.querySelector('[data-quota-input="memo"]');
-      q.plan = String((planI && planI.value) || '').trim().slice(0, 60) || 'Free plan';
-      q.reset = String((resetI && resetI.value) || '').trim().slice(0, 80);
-      q.memo = String((memoI && memoI.value) || '').trim().slice(0, 120);
-      q.pct = quotaClampPct(draft.pct);
-      q.updated_at = new Date().toISOString();
-      save();
-      renderQuota();
-      persistQuota(id);
-      toast(dispName + ' 한도 ' + q.pct + '% · ' + quotaLevel(quotaLevelKey(q.pct)).label + '로 저장했어요');
-    }
-
-    form.addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var sb = t.closest('[data-quota-status]');
-      if (sb) { paint(quotaLevel(sb.getAttribute('data-quota-status')).preset); return; }
-      var pb = t.closest('[data-quota-preset]');
-      if (pb) { paint(Number(pb.getAttribute('data-quota-preset'))); return; }
-      if (t.closest('[data-quota-cancel]')) { closeEdit(); return; }
-      if (t.closest('[data-quota-save]')) commit();
-    });
-
-    if (range) range.addEventListener('input', function () { paint(range.value); });
-
-    doneBtn.addEventListener('click', function () {
-      q.updated_at = new Date().toISOString();
-      save();
-      renderQuota();
-      persistQuota(id);
-      toast(dispName + ' 한도 ' + q.pct + '% · 지금 확인으로 기록했어요');
-    });
-
-    return card;
-  }
-
-  /* 서버에 이 사람 한도 한 줄을 올립니다(있으면 갱신). 실패해도 화면은 기기 저장으로 계속됩니다. */
-  function persistQuota(id) {
-    var q = quotaOf(id);
-    if (!state.supabase.url || !state.supabase.key) {
-      setQuotaSource('local', '기기 저장');
-      return Promise.resolve(false);
-    }
-    return sbRequest('/rest/v1/office_ai_quotas?on_conflict=id', {
-      method: 'POST',
-      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-      body: {
-        id: q.id,
-        plan: q.plan,
-        status: quotaLevelKey(q.pct),
-        percent: q.pct,
-        reset_note: q.reset,
-        memo: q.memo || '',
-        updated_at: q.updated_at || new Date().toISOString(),
-        updated_by: 'jju1'
+    /* ③ ✅ 결재함 — 대표님 결정 대기를 가까운 순서로 3건 */
+    var aBox = document.getElementById('pcApv');
+    if (aBox) {
+      aBox.innerHTML = '';
+      var waits = apvPendingList();
+      if (!waits.length) {
+        var aEmpty = document.createElement('li');
+        aEmpty.className = 'pc-empty';
+        aEmpty.textContent = '결정을 기다리는 안건이 없습니다.';
+        aBox.appendChild(aEmpty);
+      } else {
+        waits.slice(0, 3).forEach(function (t) {
+          var p = apvParse(t.title);
+          var li = document.createElement('li');
+          li.className = 'pc-apv-row';
+          li.setAttribute('data-pc-apv', t.id);
+          li.innerHTML = '<span class="pc-apv-dot" aria-hidden="true">⏳</span>' +
+            '<span class="pc-apv-name">' + dlEsc(p ? p.title : t.title) + '</span>';
+          aBox.appendChild(li);
+        });
       }
-    }).then(function () {
-      setQuotaSource('server', '서버 동기화');
-      return true;
-    }).catch(function () {
-      setQuotaSource('local', '기기 저장 · 서버 반영 안 됨');
-      return false;
-    });
-  }
-
-  function applyQuotaRows(rows) {
-    if (!Array.isArray(rows) || !rows.length) return 0;
-    var n = 0;      /* 서버와 맞춰진 사람 수(값이 같아도 포함) */
-    var dirty = 0;  /* 기기 값이 실제로 바뀐 사람 수 — 이때만 다시 그립니다 */
-    rows.forEach(function (r) {
-      if (!r) return;
-      var id = r.id || r.crew_id;
-      if (QUOTA_IDS.indexOf(id) === -1) return;
-      var cur = quotaOf(id);
-      var incoming = quotaNorm(id, r);
-      var st = incoming.updated_at ? new Date(incoming.updated_at).getTime() : 0;
-      var ct = cur.updated_at ? new Date(cur.updated_at).getTime() : 0;
-      /* 기기에 더 새 기록이 있으면 그대로 둡니다. */
-      if (st && ct && st < ct) return;
-      /* 값이 같으면 동기화 인원으로만 세고 다시 그리지 않습니다.
-         (같은 시각에 다시 그리면 18초 주기 동기화마다 ✏️ 수정 패널이 닫히던 문제)
-         — 본부 핫픽스 41c3434 반영 */
-      if (st && ct && st === ct) { n += 1; return; }
-      cur.plan = incoming.plan;
-      cur.reset = incoming.reset;
-      cur.pct = incoming.pct;
-      cur.memo = incoming.memo;
-      cur.updated_at = incoming.updated_at || cur.updated_at;
-      n += 1;
-      dirty += 1;
-    });
-    if (dirty) {
-      save();
-      renderQuota();
     }
-    return n;
-  }
-
-  function pullQuotas() {
-    if (!state.supabase.url || !state.supabase.key) {
-      setQuotaSource('local', '기기 저장');
-      return Promise.resolve(false);
-    }
-    if (QUOTA.loading) return Promise.resolve(false);
-    QUOTA.loading = true;
-    setQuotaSource('local', '서버 확인 중…');
-    return sbRequest('/rest/v1/office_ai_quotas?select=*&order=updated_at.desc&limit=50')
-      .then(function (rows) {
-        QUOTA.loading = false;
-        QUOTA.pulled = true;
-        var n = applyQuotaRows(rows);
-        setQuotaSource(n ? 'server' : 'local', n ? ('서버 ' + n + '명 동기화') : '기기 저장');
-        return true;
-      })
-      .catch(function (e) {
-        QUOTA.loading = false;
-        setQuotaSource('local', (e && e.status === 404) ? '기기 저장 · 테이블 없음' : '기기 저장 · 서버 응답 없음');
-        return false;
-      });
+    var aNote = document.getElementById('pcApvNote');
+    if (aNote) aNote.textContent = apvPendingList().length + '건';
   }
 
   /* ---------------- init ---------------- */
@@ -5062,15 +5016,23 @@
     el.dlOpenTab = document.getElementById('dlOpenTab');
     el.dlDownload = document.getElementById('dlDownload');
     el.dlCopyLink = document.getElementById('dlCopyLink');
-    el.quotaCards = document.getElementById('quotaCards');
-    el.quotaStatReady = document.getElementById('quotaStatReady');
-    el.quotaStatAvg = document.getElementById('quotaStatAvg');
-    el.quotaStatRelay = document.getElementById('quotaStatRelay');
-    el.quotaReadyChip = document.getElementById('quotaReadyChip');
-    el.quotaRelayText = document.getElementById('quotaRelayText');
-    el.quotaAllNote = document.getElementById('quotaAllNote');
-    el.quotaSourceChip = document.getElementById('quotaSourceChip');
-    el.quotaMenuBadge = document.getElementById('quotaMenuBadge');
+    el.apvMenuBadge = document.getElementById('apvMenuBadge');
+    el.apvStatWait = document.getElementById('apvStatWait');
+    el.apvStatOk = document.getElementById('apvStatOk');
+    el.apvStatHold = document.getElementById('apvStatHold');
+    el.apvHeroNote = document.getElementById('apvHeroNote');
+    el.apvWaitChip = document.getElementById('apvWaitChip');
+    el.apvDoneChip = document.getElementById('apvDoneChip');
+    el.apvSourceChip = document.getElementById('apvSourceChip');
+    el.apvWaitList = document.getElementById('apvWaitList');
+    el.apvDoneList = document.getElementById('apvDoneList');
+    el.apvForm = document.getElementById('apvForm');
+    el.apvInput = document.getElementById('apvInput');
+    el.askList = document.getElementById('askList');
+    el.askChip = document.getElementById('askChip');
+    el.askNote = document.getElementById('askNote');
+    el.sbMember = document.getElementById('sbMember');
+    el.meNote = document.getElementById('meNote');
     el.photoStrip = document.getElementById('photoStrip');
     el.photoThumb = document.getElementById('photoThumb');
     el.photoMeta = document.getElementById('photoMeta');
@@ -5103,6 +5065,39 @@
     document.querySelectorAll('[data-view].link-btn, [data-view].crew-mini, [data-view].pc-more').forEach(function (b) {
       b.addEventListener('click', function () { setView(b.dataset.view); });
     });
+
+    /* ✅ 결재함 — 안건 추가·승인·보류·반려·되돌리기 */
+    if (el.apvForm) {
+      el.apvForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = (el.apvInput && el.apvInput.value || '').trim();
+        if (!v) { if (el.apvInput) el.apvInput.focus(); return; }
+        addApproval(v);
+        el.apvInput.value = '';
+        el.apvInput.focus();
+      });
+    }
+    [el.apvWaitList, el.apvDoneList].forEach(function (list) {
+      if (!list) return;
+      list.addEventListener('click', function (e) {
+        var row = e.target && e.target.closest ? e.target.closest('[data-apv-id]') : null;
+        if (!row) return;
+        var id = row.getAttribute('data-apv-id');
+        var t = null;
+        for (var i = 0; i < state.tasks.length; i++) {
+          if (state.tasks[i].id === id) { t = state.tasks[i]; break; }
+        }
+        if (!t) return;
+        var dec = e.target.closest('[data-apv-decide]');
+        if (dec) { decideApproval(t, dec.getAttribute('data-apv-decide')); return; }
+        if (e.target.closest('[data-apv-reopen]')) reopenApproval(t);
+      });
+    });
+
+    /* 이 기기의 멤버 — 읽음 기록·결재 처리자 */
+    if (el.sbMember) {
+      el.sbMember.addEventListener('change', function () { setMember(el.sbMember.value); });
+    }
 
     document.querySelectorAll('.room-tab').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -5546,12 +5541,15 @@
     renderChat();
     renderMapFigures();
     renderTasks();
+    renderApprovals();
+    renderAskList();
     renderCrew();
     loadBlog();
     renderBlog();
     renderDeliverables();
-    renderQuota();
     renderPhotoStrip();
+    if (el.meNote) el.meNote.textContent = pnameOf(ME.id);
+    if (el.sbMember) el.sbMember.value = ME.id;
     bind();
 
     var params = new URLSearchParams(location.search);
@@ -5561,6 +5559,8 @@
     var autoConnected = applyHashConfig();
     connectStored(autoConnected);
     if (autoConnected) toast('AI 서버에 자동 연결됐어요');
+    /* v48: 결재함 초기 안건 3건 — 서버에 없으면 한 번만 올립니다(연결 전이면 기기에). */
+    seedApprovals();
 
     refreshPushState().then(renderPushPanel);
     syncPushSubscription();
