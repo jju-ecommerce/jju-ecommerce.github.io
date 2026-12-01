@@ -1750,11 +1750,14 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 .map-summary {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 5px;
   padding: 9px 13px;
   margin-bottom: 8px;
   border-radius: 999px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
   background: var(--card);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
@@ -1770,19 +1773,108 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 .map-summary-live .live-dot { width: 6px; height: 6px; box-shadow: 0 0 0 2px rgba(63, 138, 91, .16); }
 .map-summary-hint { color: var(--muted); font-weight: 600; }
 
-.map-card { padding: 8px; margin-bottom: 10px; width: 100%; }
+/* v50 — 무대 카드는 액자 없이 사진이 카드 자체를 꽉 처지게(여백 0). */
+.map-card {
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #05080E;
+  border-color: rgba(255, 240, 214, .1);
+  box-shadow: 0 10px 26px rgba(20, 14, 8, .28);
+}
 
-/* v49 — 고층건물 단면(5개 층). 좌표계는 viewBox 1000×800 = 무대 폭·높이 100%라
-   층 좌표(%), 캐릭터 위치(%), 핫스팟 위치(%)가 모두 같은 기준을 씁니다. */
+/* 🗺️ 오피스 맵 화면 전체 — 무대를 최우선으로 두는 세로 배치 */
+#view-map.active {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 2px 8px calc(10px + env(safe-area-inset-bottom));
+}
+
+#view-map.active > * { margin-bottom: 0; }
+/* 내용이 길어도 뷰 폭을 넘지 않게 (칩 5개가 가로로 삐져나가지 않도록) */
+#view-map .map-card,
+#view-map .map-bar,
+#view-map .map-summary { min-width: 0; max-width: 100%; }
+#view-map .map-summary { margin: 0; padding: 6px 11px; font-size: 11px; gap: 6px; }
+#view-map .map-summary-hint { margin-left: auto; }
+#view-map .map-sync { font-size: 9.5px; padding: 1px 7px; }
+@media (max-width: 759px) {
+  /* 폰에서는 요약줄 안내 문구를 숨겨 한 줄을 지키고, 안내는 무대 위 범례가 맡습니다. */
+  #view-map .map-summary-hint { display: none; }
+}
+#view-map .map-card { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+
+/* 무대 위에 띄우는 안내 바 — 높이를 차지하지 않습니다. */
+#view-map .map-legend {
+  position: absolute;
+  left: 9px;
+  bottom: 7px;
+  z-index: 7;
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(8, 11, 16, .6);
+  border: 1px solid rgba(255, 240, 214, .12);
+  color: rgba(255, 240, 214, .8);
+  font-size: clamp(7.5px, calc(var(--sw) * 0.0062), 12px);
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+/* v50 — 무대가 커진 만큼 층 이름표·캐릭터 이름·말풍선도 사진 폭에 비례해 커집니다.
+   (--sw 는 app.js measureStage 가 실제 무대 폭 px 로 넣어 줍니다) */
+#view-map .map-stage .zone-tag {
+  font-size: clamp(9px, calc(var(--sw) * 0.011), 16px);
+  padding: .28em .62em;
+  gap: .35em;
+}
+#view-map .map-stage .zone-tag small { font-size: .78em; }
+#view-map .map-stage .zone-tag b { padding: 0 .3em; }
+#view-map .map-stage .zone-live { font-size: clamp(7.6px, calc(var(--sw) * 0.0072), 13px); padding: .18em .5em; }
+#view-map .map-stage .map-name { font-size: clamp(8.5px, calc(var(--sw) * 0.0092), 16px); padding: .1em .5em; }
+#view-map .map-stage .bub-txt { font-size: clamp(8.5px, calc(var(--sw) * 0.0086), 15px); }
+#view-map .map-stage .map-bubble,
+#view-map .map-stage .bub-txt { max-width: clamp(92px, calc(var(--sw) * 0.135), 240px); }
+#view-map .map-stage .map-bubble { padding: .28em .55em; }
+#view-map .boss-crown { font-size: clamp(9px, calc(var(--sw) * 0.0095), 17px); top: -.55em; }
+
+/* v50 — 실사풍 고층건물 단면(5개 층 · 사진 1900×1188).
+   무대는 사진 비율을 절대 깨지 않습니다(층 좌표·핫스팟·캐릭터가 모두 % 기준).
+   PC 에서는 app.js 가 '남은 화면에 들어가는 가장 큰 크기'로 폭·높이를 px 로 잡아 줍니다. */
 .map-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 1448 / 1086;
-  border-radius: 14px;
+  aspect-ratio: 1900 / 1188;
+  margin: 0 auto;
+  border-radius: 16px;
   isolation: isolate;
   overflow: hidden;
-  background: #070C12;
-  box-shadow: 0 10px 26px rgba(20, 14, 8, .28), inset 0 0 0 1px rgba(255, 240, 214, .05);
+  background: #05080E;
+  box-shadow: 0 12px 30px rgba(20, 14, 8, .32), inset 0 0 0 1px rgba(255, 240, 214, .06);
+  /* JS(measureStage)가 실제 폭으로 덮어씁니다 — 사진 폭에 비례한 글자·캐릭터 크기 기준 */
+  --sw: 640px;
+  --fig-h: clamp(18px, calc(var(--sw) * 0.054), 96px);
+}
+
+/* 사진 좌표계(%) 그대로 쓰는 겹침 레이어. PC 에서는 무대와 같은 크기입니다. */
+.map-layer {
+  position: absolute;
+  inset: 0;
+}
+
+/* 폰 — 사진의 좌우 15%씩(도시 배경)을 잘라 건물만 크게 보여 줍니다.
+   무대 비율을 1330×1188 로 바꾸고, 좌표 레이어는 사진 폭 그대로 넓혀 두어
+   층 좌표(%)·간판·캐릭터 위치가 사진과 그대로 맞물립니다. */
+@media (max-width: 759px) {
+  .map-stage { aspect-ratio: 1330 / 1188; }
+  .map-layer { left: -21.43%; width: 142.86%; }
 }
 
 .bld-img {
@@ -1790,31 +1882,51 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 14px;
+  border-radius: 16px;
   -webkit-user-select: none;
   user-select: none;
   pointer-events: none;
 }
 
-/* 옥상 사인판에 얹는 건물 이름 — 이미지의 검은 판(가로 34.9~65.3% · 세로 3.3~10.9%) 안에 맞춥니다. */
+/* 옥상 간판 JNT INTERNATIONAL — 이미지의 검은 판(가로 31.2~68.4% · 세로 5.2~19.2%) 위에
+   HTML 글자로 얹어 어느 해상도에서도 선명하게 유지합니다. */
 .bld-sign {
   position: absolute;
-  left: 34.9%;
-  top: 3.3%;
-  width: 30.4%;
-  height: 7.6%;
+  left: 31.2%;
+  top: 5.2%;
+  width: 37.2%;
+  height: 14%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #E9C87E;
-  font-size: clamp(7px, 2.15%, 20px);
+  gap: .3em;
+  padding-left: .1em;
+  color: #EFD6A1;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: calc(var(--sw) * 0.0282);
   font-weight: 800;
-  letter-spacing: .06em;
-  text-shadow: 0 0 10px rgba(199, 154, 59, .45), 0 1px 0 rgba(0, 0, 0, .6);
+  letter-spacing: .07em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .55), 0 0 14px rgba(255, 196, 110, .42);
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
-  white-space: nowrap;
+}
+
+.bld-sign b {
+  font-weight: 900;
+  font-size: 1.18em;
+  letter-spacing: .09em;
+  color: #FBEDCF;
+}
+
+.bld-sign i {
+  font-style: normal;
+  font-weight: 700;
+  font-size: .94em;
+  letter-spacing: .14em;
+  color: #E3C489;
 }
 
 /* 구역 핫스팟 */
@@ -1840,12 +1952,13 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 
 .map-zone:active { background: rgba(255, 226, 170, .16); }
 
-/* 층별 핫스팟 — 야경 단면 이미지의 층 경계를 실측해 맞췄습니다(유리벽 안쪽 13.8~86.3%). */
-.zone-ph { left: 13.8%; top: 12%; width: 72.5%; height: 17.6%; }
-.zone-command { left: 13.8%; top: 29.6%; width: 72.5%; height: 17.6%; }
-.zone-desk { left: 13.8%; top: 47.2%; width: 72.5%; height: 15.4%; }
-.zone-grand { left: 13.8%; top: 62.6%; width: 72.5%; height: 16.2%; }
-.zone-lounge { left: 13.8%; top: 78.8%; width: 72.5%; height: 18.4%; }
+/* 층별 핫스팟 — 실사 단면 사진(1900×1188)의 슬래브를 픽셀로 재 맞췄습니다.
+   건물 가로 18.6~81.3%(=승강기 코어 + 유리벽), 층 바닥 y 41.16 / 55.05 / 68.77 / 81.06 / 93.77% */
+.zone-ph { left: 18.6%; top: 25.2%; width: 62.7%; height: 15.9%; }
+.zone-command { left: 18.6%; top: 41.1%; width: 62.7%; height: 13.9%; }
+.zone-desk { left: 18.6%; top: 55.0%; width: 62.7%; height: 13.75%; }
+.zone-grand { left: 18.6%; top: 68.75%; width: 62.7%; height: 12.3%; }
+.zone-lounge { left: 18.6%; top: 81.05%; width: 62.7%; height: 12.7%; }
 
 /* 층별 근무 인원 — 상태 표시 */
 .zone-live {
@@ -1940,18 +2053,20 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
   padding: 0;
   border: none;
   background: none;
-  transform: translate(0, 0) translate(-50%, -50%);
+  /* v50 — 전신 캐릭터의 '발끝'이 층 바닥 좌표에 닿도록 아래를 기준점으로 씁니다. */
+  transform: translate(0, 0) translate(-50%, -100%);
   pointer-events: auto;
   z-index: 4;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 몸통 — 걷기/대기 바운스는 여기서 (좌표 이동은 .map-fig 의 transform) */
+/* 몸통 — 걷기/대기 바운스는 여기서 (좌표 이동은 .map-fig 의 transform).
+   v50 — 이름표(위) → 캐릭터(아래) 순서라 바닥에 닿는 것은 캐릭터 발끝입니다. */
 .map-fig-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   will-change: transform;
 }
 
@@ -2023,6 +2138,54 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* ── v50 · 2등신 전신 캐릭터(.map-avatar.char) ───────────────────
+   지도·시트·현재 위치 스트립에서는 원형 테두리를 벗고 투명 PNG 전신을 그립니다.
+   높이는 무대 폭에 비례(--fig-h)해 PC·폰 어디서나 층 높이에 맞게 커집니다. */
+.map-stage .map-avatar.char,
+.map-stat .map-avatar.char,
+.map-avatar.sheet-avatar.char {
+  width: auto;
+  height: var(--fig-h, 48px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  display: block;
+  flex: none;
+  transition: transform .18s, filter .18s;
+}
+
+/* 스트립·시트는 무대 밖이라 --fig-h 가 없습니다 — 자리별 높이를 정해 줍니다. */
+.map-stat .map-avatar.char { height: 30px; }
+.map-avatar.sheet-avatar.char { height: 66px; }
+
+.map-avatar.char .avatar-face {
+  position: relative;
+  inset: auto;
+  border-radius: 0;
+  overflow: visible;
+  height: 100%;
+}
+
+.map-avatar.char .avatar-face img.char-img {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  object-position: 50% 100%;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45));
+}
+
+/* 전신 그림에는 원형 아바타의 상태 점·발밑 그림자를 그리지 않습니다(그림에 포함). */
+.map-avatar.char::after { display: none; }
+.map-stage .map-avatar.char::before {
+  bottom: -1px;
+  width: 74%;
+  height: 6px;
+  margin-left: -37%;
+  opacity: .55;
 }
 
 /* 걷는 방향으로 얼굴 돌리기 — 그림만 뒤집고 이름표는 그대로 */
@@ -2122,7 +2285,7 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 /* ── 👑 대표님 캐릭터(v49) ────────────────────────────────────────
    최상층 대표실에 늘 있는 대표님 자리. 다른 4인방보다 살짝 크게,
    금테 + 왕관 배지 + 금색 이름표로 ‘대표 자리’임이 한눈에 보이게 합니다. */
-.map-fig.fig-boss .map-avatar {
+.map-fig.fig-boss .map-avatar:not(.char) {
   width: 36px;
   height: 36px;
   border-width: 2px;
@@ -2262,12 +2425,13 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 .map-stage.is-tight .map-bubble { padding: 2px 4px; border-radius: 7px; }
 .map-stage.is-tight .map-name { font-size: 7px; padding: 0 3px; border-radius: 999px; }
 .map-stage.is-tight .map-name i { display: none; }
-.map-stage.is-tight .map-avatar { width: 26px; height: 26px; }
-.map-stage.is-tight .map-fig.fig-boss .map-avatar { width: 30px; height: 30px; }
+.map-stage.is-tight .map-avatar:not(.char) { width: 26px; height: 26px; }
+.map-stage.is-tight .map-fig.fig-boss .map-avatar:not(.char) { width: 30px; height: 30px; }
 .map-stage.is-tight .boss-crown { font-size: 8px; top: -8px; }
 /* 아주 넓은 무대(큰 모니터) — 건물이 커진 만큼 캐릭터·이름표도 한 단계 크게 */
-.map-stage.is-wide .map-avatar { width: 40px; height: 40px; font-size: 15px; }
-.map-stage.is-wide .map-fig.fig-boss .map-avatar { width: 42px; height: 42px; }
+.map-stage.is-wide .map-avatar:not(.char) { width: 40px; height: 40px; font-size: 15px; }
+.map-stage.is-wide .map-fig.fig-boss .map-avatar:not(.char) { width: 42px; height: 42px; }
+.map-stage.is-wide { --fig-h: clamp(30px, calc(var(--sw) * 0.054), 96px); }
 .map-stage.is-wide .boss-crown { font-size: 12px; top: -13px; }
 .map-stage.is-wide .map-name { font-size: 10.4px; padding: 1px 7px; }
 .map-stage.is-wide .map-bubble,
@@ -2290,7 +2454,7 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
   .zone-live { font-size: 7px; padding: 1px 4px; gap: 2px; }
   .zone-tag { font-size: 8.6px; padding: 2px 5px; }
   .zone-tag small { font-size: 7.2px; }
-  .map-fig.fig-boss .map-avatar { width: 32px; height: 32px; }
+  .map-fig.fig-boss .map-avatar:not(.char) { width: 32px; height: 32px; }
   .boss-crown { font-size: 9px; top: -9px; }
 }
 
@@ -2299,58 +2463,112 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
   .bub-txt { font-size: 8.2px; }
 }
 
-/* 하단 상태 바 */
-.map-status { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-
-.map-stat {
+/* ── 하단 '현재 위치' 컴팩트 스트립 (v50) ──────────────────────
+   기존 2줄 카드 5장(높이 약 130px + 제목 24px)을 한 줄 칩으로 줄여
+   오피스맵이 스크롤 없이 화면 대부분을 차지하게 했습니다.
+   칩을 누르면 v49 그대로 상세 시트가 열립니다. */
+.map-bar {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px;
-  border-radius: 13px;
+  gap: 8px;
+  padding: 6px 8px;
+  margin: 0;
+}
+
+.map-bar-label {
+  flex: none;
+  padding: 0 2px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -.2px;
+  color: var(--brown);
+  white-space: nowrap;
+}
+
+.map-bar .tiny-note { display: none; }
+
+.map-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.map-stat {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 12px;
   background: var(--card-soft);
   border: 1px solid var(--line);
   text-align: left;
-  min-width: 0;
+  overflow: hidden;
 }
 
-/* 대표님 카드 — 다섯 명 중 맨 위 한 줄 전체 */
+/* 대표님 칩 — 금색으로 구분 */
 .map-stat.is-boss {
-  grid-column: 1 / -1;
-  background: linear-gradient(180deg, rgba(199, 154, 59, .14), rgba(199, 154, 59, .05));
-  border-color: rgba(199, 154, 59, .38);
+  background: linear-gradient(180deg, rgba(199, 154, 59, .16), rgba(199, 154, 59, .05));
+  border-color: rgba(199, 154, 59, .42);
 }
 
 .map-stat.is-boss .map-stat-top b { color: var(--brown-2); }
 
 .map-stat-boss {
   display: inline-block;
-  margin-left: 5px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: rgba(199, 154, 59, .2);
-  border: 1px solid rgba(199, 154, 59, .42);
-  color: var(--brown-2);
+  margin-left: 3px;
   font-style: normal;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 800;
-  letter-spacing: -.2px;
   vertical-align: 1px;
 }
 
 html[data-theme="dark"] .map-stat-boss { color: var(--gold); }
-
-.map-stat.is-boss .map-avatar.sm { width: 30px; height: 30px; border-color: rgba(244, 214, 150, .9); }
-.map-stat.is-boss .map-avatar.sm::after { background: #E9C87E; }
 
 .map-avatar.sm { width: 26px; height: 26px; font-size: 11px; border-width: 1.5px; flex: none; }
 .map-avatar.sm::after { width: 7px; height: 7px; }
 
 .map-stat-txt { min-width: 0; flex: 1; display: block; }
 .map-stat-top { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
-.map-stat-top b { font-size: 12px; font-weight: 800; letter-spacing: -.2px; flex: none; }
-.map-stat-top i { font-size: 9px; font-style: normal; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.map-stat-status { display: block; margin-top: 1px; font-size: 10.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-stat-top b { font-size: 12px; font-weight: 800; letter-spacing: -.2px; flex: none; white-space: nowrap; }
+.map-stat-top i {
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--brown);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-theme="dark"] .map-stat-top i { color: var(--gold); }
+.map-stat-status { display: none; margin-top: 1px; font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 폰: 3+2 두 줄 칩 — 스트립 전체가 80px 안쪽이라 지도가 그대로 큽니다 */
+@media (max-width: 759px) {
+  .map-bar-label { display: none; }
+  .map-stat { flex: 1 1 calc(33.333% - 4px); height: 34px; gap: 4px; padding: 2px 6px 2px 3px; }
+  .map-stat .map-avatar.char { height: 26px; }
+  .map-stat-top b { font-size: 10.5px; }
+  .map-stat-top i { font-size: 8.4px; }
+  .map-status { flex-wrap: wrap; }
+}
+
+/* 넓은 화면에서만 최근 보고 한 줄까지 — 좁으면 이름·층만 남겨 스트립을 얇게 */
+@media (min-width: 1400px) {
+  .map-stat-status { display: block; }
+}
+
+/* 1024~1399 — 칩이 좁아 '이름 층'을 옆으로 두면 잘립니다. 두 줄로 쌓습니다. */
+@media (min-width: 1024px) and (max-width: 1399px) {
+  #view-map .map-bar-label { display: none; }
+  #view-map .map-stat-top { flex-direction: column; align-items: flex-start; gap: 0; }
+  #view-map .map-stat-top i { font-size: 9px; line-height: 1.25; }
+  #view-map .map-stat { height: 38px; }
+}
 
 /* 캐릭터 빠른 시트 */
 .map-sheet { position: fixed; inset: 0; z-index: 88; display: flex; align-items: flex-end; justify-content: center; }
@@ -2790,7 +3008,7 @@ html[data-theme="dark"] .dl-sort.seg button[aria-pressed="true"] { background: l
   .view { padding: 6px 18px 22px; }
   .menu-item { font-size: 13px; }
   /* v49 — 단면 5개 층에 맞춘 크기(무대 안에서만). 아래 is-tight/is-mid 규칙이 좁은 무대를 다시 줄입니다. */
-  .map-stage .map-avatar { width: 34px; height: 34px; font-size: 13px; }
+  .map-stage .map-avatar:not(.char) { width: 34px; height: 34px; font-size: 13px; }
   .map-stage .map-name { font-size: 9.2px; }
   .map-stage .bub-txt { font-size: 9.2px; max-width: 100px; }
   .map-stage .map-bubble { max-width: 100px; }
@@ -3163,8 +3381,8 @@ html[data-theme="dark"] .apv-btn.undo { background: transparent; }
   .view.active > .approval-hero,
   .view.active > #crewList { grid-column: 1 / -1; }
 
-  /* 🗺️ 오피스 맵 — 왼쪽에 큰 평면도, 오른쪽에 4인방 현황 */
-  #view-map.active { grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); }
+  /* 🗺️ 오피스 맵 — v50 부터는 무대 하나가 화면 전체(2단 그리드 해제). */
+  #view-map.active { grid-template-columns: minmax(0, 1fr); }
 
   /* 💬 회의실 — 폭을 꽉 채우고, 말풍선만 읽기 좋은 폭으로 제한 */
   #view-office.active {
@@ -3287,7 +3505,7 @@ html[data-theme="dark"] .apv-btn.undo { background: transparent; }
 
   .view.active { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px 28px 30px; }
 
-  #view-map.active { grid-template-columns: minmax(0, 1.9fr) minmax(340px, 1fr); }
+  #view-map.active { grid-template-columns: minmax(0, 1fr); }
 
   #crewList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #view-deliverables.active > .dl-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
@@ -3527,7 +3745,7 @@ html[data-theme="dark"] .apv-btn.undo { background: transparent; }
   .map-legend { font-size: 13.5px; }
   .map-stage .zone-tag { padding: 3px 7px; font-size: 10px; border-radius: 8px; top: 3px; left: 5px; }
   .map-stage .zone-tag small { font-size: 8px; }
-  .map-stage .map-avatar { width: 34px; height: 34px; font-size: 13px; }
+  .map-stage .map-avatar:not(.char) { width: 34px; height: 34px; font-size: 13px; }
   .map-stage .map-name { padding: 1px 6px; font-size: 9.6px; }
   .map-stage .map-bubble { max-width: 104px; padding: 4px 7px; border-radius: 9px; }
   .map-stage .bub-txt { max-width: 104px; font-size: 9.4px; }
@@ -3859,19 +4077,40 @@ body.has-update .topbar { padding-top: 12px; }
   /* ---------- ③ 왼쪽 레일 폭 복구 ---------- */
   .app { grid-template-columns: 360px minmax(0, 1fr); }
 
-  /* 오피스 맵은 PC 에서도 세로 한 줄 — 평면도가 위, 4인방(오피스 현황) 카드가 아래.
-     (v43 까지는 오른쪽에 나란히 서서 평면도가 300px 안팎으로 뭉개졌는데,
-      레일이 넓어진 만큼 평면도를 뷰 폭 전체로 키우고 카드를 아래로 내렸습니다.) */
+  /* 오피스 맵 — v50 · PC 에서는 남은 화면을 무대가 다 차지합니다.
+     (app.js fitMapStage() 가 사진 비율을 지킨 최대 크기를 px 로 잡고,
+      아래 층 스트립·요약줄만 위아래에 남습니다.) */
   #view-map.active {
-    display: block;
-    padding: 12px 22px 20px;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px 14px 10px;
+    overflow: hidden;
   }
-  #view-map.active > * { margin-bottom: 10px; }
-  #view-map.active .map-card { padding: 8px; }
-  #view-map.active .map-bar { padding: 13px 15px; }
-  #view-map.active .map-status { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #view-map.active .map-stat { padding: 10px; }
+  #view-map.active > * { margin-bottom: 0; }
+  /* 사진 비율 때문에 무대가 카드보다 짧아지는 창(1024~1200)에서는 카드 액자를 없애
+     검은 여백이 '액자'처럼 보이지 않게 합니다. */
+  #view-map .map-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  #view-map .map-bar { padding: 5px 10px; }
+  #view-map .map-stat { height: 40px; }
+  #view-map .map-stat .map-avatar.char { height: 32px; }
+  #view-map .map-summary { padding: 6px 12px; font-size: 11.5px; }
+  #view-map .map-bar .tiny-note {
+    display: block;
+    flex: none;
+    max-width: 360px;
+    margin: 0 0 0 4px;
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
 
   .side-col { padding: 2px 14px 12px 16px; gap: 9px; }
 
@@ -4157,17 +4396,29 @@ body.has-update .topbar { padding-top: 12px; }
   .app.pc-split #view-map.active {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     overflow-y: auto;
   }
   .app.pc-split #view-map .map-card { flex: 0 0 auto; }
+  /* v50 — 카드 5장을 세로로 쌓던 v49 규칙을 '얇은 스트립'에 맞게 가로 한 줄로 */
   .app.pc-split #view-map .map-bar {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
     margin-bottom: 0;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
   }
-  .app.pc-split #view-map .map-status { flex: 1 1 auto; grid-auto-rows: minmax(0, 1fr); }
+  .app.pc-split #view-map .map-status { flex: 1 1 auto; }
+  /* 좁은 단(약 700px)에서는 보고 한 줄을 빼고 이름·층을 두 줄로 */
+  .app.pc-split #view-map .map-stat-status { display: none; }
+  .app.pc-split #view-map .map-stat-top { flex-direction: column; align-items: flex-start; gap: 0; }
+  .app.pc-split #view-map .map-stat-top i { font-size: 9px; line-height: 1.25; }
+  /* 작은 미리보기 무대에서는 안내 바가 사진을 가리므로 숟깁니다. */
+  .app.pc-split #view-map .map-legend { display: none; }
+  .app.pc-split #view-map .map-stat { height: 34px; padding: 2px 6px 2px 4px; }
+  .app.pc-split #view-map .map-stat .map-avatar.char { height: 28px; }
+  .app.pc-split #view-map .map-bar-label { display: none; }
 }
 
 /* 세로가 짧은 13.3형 — 아이콘을 한 단계만 키우고 여백으로 상쇄 */

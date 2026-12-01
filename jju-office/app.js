@@ -40,27 +40,38 @@
     boss: '<svg class="char-svg" viewBox="0 0 64 64" role="presentation" focusable="false" aria-hidden="true"><rect width="64" height="64" fill="#8A5A2B"/><ellipse cx="32" cy="63" rx="31" ry="12" fill="#6E451C"/><rect x="27.4" y="35" width="9.2" height="12" rx="4.2" fill="#E3B48F"/><path d="M2 64 C2 51.6 15.6 45 32 45 C48.4 45 62 51.6 62 64 Z" fill="#33281E"/><path d="M27 45.2 C30 45.1 34 45.1 37 45.2 L34.4 54.2 L29.6 54.2 Z" fill="#FFF8EC"/><path d="M27 45.2 L31.4 45.2 L32 48.8 L28.1 49.6 Z" fill="#2B221A"/><path d="M37 45.2 L32.6 45.2 L32 48.8 L35.9 49.6 Z" fill="#2B221A"/><path d="M32 47.6 L34 50.6 L32 58.8 L30 50.6 Z" fill="#C79A3B"/><path d="M34 50.6 L33.2 53.4 L34.4 54.2 L35 51.6 Z" fill="#E3B14C"/><circle cx="44.8" cy="52.6" r="2.1" fill="#E9C464"/><circle cx="44.8" cy="52.6" r="0.9" fill="#FFF0C6"/><circle cx="32" cy="30.8" r="15.8" fill="#F4CFAE"/><circle cx="16.8" cy="32.0" r="3.1" fill="#E4B996"/><circle cx="47.2" cy="32.0" r="3.1" fill="#E4B996"/><path d="M15.6 27.2 C15.8 18.2 22.8 12.6 32 12.6 C41.4 12.6 48.4 18.4 48.4 27.4 C46.6 22.8 42.4 20.8 37.8 21.4 C34.2 21.8 32.6 23.2 28.6 22.6 C24 21.8 19.4 22.8 15.6 27.2 Z" fill="#2B2118"/><path d="M34.2 13.2 C33.6 16.2 33.3 18.8 33.2 21.6" stroke="#4E3E30" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M17.2 23.6 C16.4 26.6 16.2 29.6 16.6 32" stroke="#7E7264" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M46.8 23.6 C47.6 26.6 47.8 29.6 47.4 32" stroke="#7E7264" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M15.9 26.6 C15.1 30.4 15.3 33.8 16.3 36 C17.3 33 17.7 29.8 17.3 26.2 Z" fill="#241C14"/><path d="M48.1 26.6 C48.9 30.4 48.7 33.8 47.7 36 C46.7 33 46.3 29.8 46.7 26.2 Z" fill="#241C14"/><rect x="23.9" y="27.4" width="4.4" height="1.7" rx="0.85" fill="#241C14"/><rect x="35.7" y="27.4" width="4.4" height="1.7" rx="0.85" fill="#241C14"/><g class="char-eyes"><circle cx="26.4" cy="32.6" r="2.5" fill="#2A221B"/><circle cx="37.6" cy="32.6" r="2.5" fill="#2A221B"/><circle cx="25.65" cy="31.7" r="0.85" fill="#FFFFFF"/><circle cx="36.85" cy="31.7" r="0.85" fill="#FFFFFF"/></g><ellipse cx="21" cy="37.2" rx="3.2" ry="1.9" fill="#FF8A75" opacity="0.38"/><ellipse cx="43" cy="37.2" rx="3.2" ry="1.9" fill="#FF8A75" opacity="0.38"/><path d="M28.4 39.2 Q32 42.4 35.6 39.2" stroke="#A65C48" stroke-width="1.9" stroke-linecap="round" fill="none"/><path d="M28.2 45.2 C30 45.6 34 45.6 35.8 45.2" stroke="#FFF8EC" stroke-width="1" fill="none" opacity="0.5"/></svg>'
   };
 
-  /* v49 — 오피스 맵·시트에서만 쓰는 대표님 캐릭터(avatar-draft 초안 → assets/boss.png).
-     채팅 말풍선의 공식 캐리커쳐(assets/boss-avatar.png)는 그대로 둡니다. */
+  /* v50 — 오피스 맵·시트·현재 위치 스트립에서 쓰는 5인 2등신 전신 캐릭터.
+     assets/char-*.png (투명 PNG, 320px 높이) — 채팅 말풍선의 공식 캐리커쳐
+     (assets/boss-avatar.png)와 4인방 인라인 SVG 는 그대로 둡니다. */
   var CHAR_ART_MAP = {
-    boss: '<img class="char-img" src="assets/boss.png" alt="쭈대표 캐릭터" width="64" height="64" decoding="async">'
+    boss: '<img class="char-img" src="assets/char-boss.png" alt="쭈대표 캐릭터" width="142" height="320" decoding="async">',
+    director: '<img class="char-img" src="assets/char-director.png" alt="주드 총괄이사 캐릭터" width="137" height="320" decoding="async">',
+    jju1: '<img class="char-img" src="assets/char-haru.png" alt="하루 팀장 캐릭터" width="158" height="320" decoding="async">',
+    jju2: '<img class="char-img" src="assets/char-daon.png" alt="다온 과장 캐릭터" width="140" height="320" decoding="async">',
+    jju3: '<img class="char-img" src="assets/char-roy.png" alt="로이 대리 캐릭터" width="138" height="320" decoding="async">'
   };
+
+  /* 지도 위 캐릭터는 원형 아바타가 아니라 발끝이 좌표에 닿는 전신 그림입니다.
+     (mapArt 로 그린 그림에만 .char 를 붙이고, 실패하면 예전 원형 그림으로 돌아갑니다.) */
+  var MAP_CHAR_IDS = { boss: 1, director: 1, jju1: 1, jju2: 1, jju3: 1 };
 
   /* 아바타 칸(.map-avatar) 안에 캐릭터 그림(또는 사진)을 채웁니다.
      mapArt=true 면 오피스 맵용 그림이 있으면 그것을 씁니다(대표님). */
   function paintAvatar(node, id, mapArt) {
     if (!node) return;
-    var art = (mapArt && CHAR_ART_MAP[id]) || CHAR_ART[id] || '';
+    var mapChar = !!(mapArt && MAP_CHAR_IDS[id] && CHAR_ART_MAP[id]);
+    var art = (mapChar && CHAR_ART_MAP[id]) || CHAR_ART[id] || '';
     node.innerHTML = '<span class="avatar-face">' + art + '</span>';
+    node.classList.toggle('char', mapChar);
     var img = node.querySelector('img.char-img');
     if (!img) return;
     function useFallback() {
       var face = node.querySelector('.avatar-face');
       if (!face) return;
-      var art = CHAR_ART_FALLBACK[id];
+      node.classList.remove('char');
+      var art = CHAR_ART_FALLBACK[id] || CHAR_ART[id];
       if (art) { face.innerHTML = art; return; }
       face.textContent = (PEOPLE[id] && PEOPLE[id].initial) || '·';
-      node.classList.remove('avatar-char');
     }
     img.addEventListener('error', useFallback);
     if (img.complete && img.naturalWidth === 0) useFallback();
@@ -348,9 +359,10 @@
     save();
   }
 
-  /* ---------------- 🖥️ PC 2단 배치 (v44) ----------------
-     1280px 이상 PC 에서 '오피스 맵'·'회의실'을 볼 때는 두 화면을 좌우로 함께 보여 줍니다.
+  /* ---------------- 🖥️ PC 2단 배치 (v44 → v50 조정) ----------------
+     1280px 이상 PC 에서 '회의실'을 볼 때는 두 화면을 좌우로 함께 보여 줍니다.
        왼쪽 = 오피스 맵 + 그 아래 4인방 배치 카드 / 오른쪽 = 대회의실 채팅창
+     · v50: '오피스 맵' 탭은 2단을 풀고 무대를 화면 전체로 키웁니다(대표님 지시).
      · 폭 판정은 window.innerWidth 하나만 봅니다(창을 줄여 1279px 이하가 되면 곧바로 해제).
      · 1279px 이하(폰·태블릿·좁은 창)는 예전처럼 탭 전환 방식 그대로입니다.
      · 클래스(app.pc-split)만 켜고 끄고, 배치는 styles.css 의 @media (min-width:1280px) 가 맡습니다. */
@@ -364,7 +376,9 @@
 
   function pcSplitWanted() {
     if (!pcSplitWide()) return false;
-    return state.view === 'map' || state.view === 'office';
+    /* v50 — '오피스 맵' 탭은 무대를 화면 전체로 키웁니다(2단 해제).
+       '회의실' 탭에서는 v44 그대로 왼쪽 맵 + 오른쪽 채팅 2단을 유지합니다. */
+    return state.view === 'office';
   }
 
   /* 지금 2단(맵+회의실 동시)으로 보이는 중인가 — 채팅 관련 동작의 판정에 씁니다. */
@@ -2396,42 +2410,47 @@
   /* ---------------- 🗺️ 오피스 맵 ---------------- */
   /* 캐릭터는 평면도(1402×1122) 위 노드를 그래프로 이어 실제로 걸어 다닙니다.
      노드의 room 값에 따라 말풍선 멘트와 '현재 위치' 카드가 방에 맞춰 바뀝니다. */
-  /* v49 — 무대는 고층건물 단면(1F 로비·라운지 / 2F 대회의실 / 3F 실무층 /
-     4F 지휘실 / PH 대표실). 좌표는 무대 폭·높이의 %이고, 왼쪽 승강기 코어(x 16%)가
-     층을 잇는 통로입니다. 캐릭터는 같은 층에서는 복도를 걷고, 층이 다르면 코어를 탑니다. */
+  /* v50 — 무대는 실사풍 고층건물 단면(1F 로비·라운지 / 2F 대회의실 / 3F 실무층 /
+     4F 지휘실 / PH 대표실). 좌표는 무대 폭·높이의 %이고, 왼쪽 유리 승강기 코어(x 24%)가
+     층을 잇는 통로입니다. 캐릭터는 같은 층에서는 바닥을 걷고, 층이 다르면 코어를 탑니다.
+     ── y 는 각 층 바닥(밝게 빛나는 슬래브) 상단 실측값입니다(사진 1900×1188 → 41.16 / 55.05 /
+        68.77 / 81.06 / 93.77%). 캐릭터는 발끝이 이 선에 닿도록 그려집니다. */
   var MAP_NODES = {
-    /* 👑 PH · 대표실 */
-    phL:  { x: 30, y: 24.6, room: 'boss' },
-    phD:  { x: 50, y: 24.6, room: 'boss' },
-    phR:  { x: 66, y: 24.6, room: 'boss' },
-    phT:  { x: 79, y: 24.6, room: 'boss' },
-    ePH:  { x: 19, y: 24.6, room: 'boss' },
-    /* 👑 4F · 지휘실(전략기획) */
-    c4a:  { x: 30, y: 42.2, room: 'command' },
-    c4b:  { x: 42, y: 42.2, room: 'command' },
-    c4c:  { x: 56, y: 42.2, room: 'command' },
-    c4d:  { x: 68, y: 42.2, room: 'command' },
-    e4:   { x: 19, y: 42.2, room: 'command' },
-    /* 🛠️ 3F · 소싱·콘텐츠 실무층 */
-    k3a:  { x: 30, y: 57.6, room: 'desk' },
-    k3b:  { x: 51, y: 57.6, room: 'desk' },
-    k3c:  { x: 72, y: 57.6, room: 'desk' },
-    k3d:  { x: 82, y: 57.6, room: 'desk' },
-    e3:   { x: 19, y: 57.6, room: 'desk' },
-    /* 🏛️ 2F · 대회의실 */
-    g2a:  { x: 30, y: 73.8, room: 'grand' },
-    g2b:  { x: 52, y: 73.8, room: 'grand' },
-    g2c:  { x: 74, y: 73.8, room: 'grand' },
-    e2:   { x: 19, y: 73.8, room: 'grand' },
-    /* ☕ 1F · 로비·라운지 */
-    l1a:  { x: 30, y: 93.2, room: 'lounge' },
-    l1b:  { x: 50, y: 93.2, room: 'lounge' },
-    l1c:  { x: 62, y: 93.2, room: 'lounge' },
-    l1d:  { x: 76, y: 93.2, room: 'lounge' },
-    e1:   { x: 19, y: 93.2, room: 'lounge' }
+    /* 👑 PH · 대표실 (41.16%) */
+    phL:  { x: 35, y: 40.9, room: 'boss' },
+    phD:  { x: 46, y: 40.9, room: 'boss' },
+    phR:  { x: 56, y: 40.9, room: 'boss' },
+    phT:  { x: 67, y: 40.9, room: 'boss' },
+    ePH:  { x: 24, y: 40.9, room: 'boss' },
+    /* 👑 4F · 지휘실(전략기획) (55.05%) */
+    c4a:  { x: 36, y: 54.8, room: 'command' },
+    c4b:  { x: 47.5, y: 54.8, room: 'command' },
+    c4c:  { x: 59, y: 54.8, room: 'command' },
+    c4d:  { x: 70, y: 54.8, room: 'command' },
+    e4:   { x: 24, y: 54.8, room: 'command' },
+    /* 🛠️ 3F · 소싱·콘텐츠 실무층 (68.77%) */
+    k3a:  { x: 34.5, y: 68.5, room: 'desk' },
+    k3b:  { x: 45.5, y: 68.5, room: 'desk' },
+    k3c:  { x: 56.5, y: 68.5, room: 'desk' },
+    k3d:  { x: 67.5, y: 68.5, room: 'desk' },
+    k3e:  { x: 76, y: 68.5, room: 'desk' },
+    e3:   { x: 24, y: 68.5, room: 'desk' },
+    /* 🏛️ 2F · 대회의실 (81.06%) */
+    g2a:  { x: 35, y: 80.8, room: 'grand' },
+    g2b:  { x: 46.5, y: 80.8, room: 'grand' },
+    g2c:  { x: 58, y: 80.8, room: 'grand' },
+    g2d:  { x: 69.5, y: 80.8, room: 'grand' },
+    e2:   { x: 24, y: 80.8, room: 'grand' },
+    /* ☕ 1F · 로비·라운지 (93.77%) */
+    l1a:  { x: 33.5, y: 93.5, room: 'lounge' },
+    l1b:  { x: 44, y: 93.5, room: 'lounge' },
+    l1c:  { x: 54.5, y: 93.5, room: 'lounge' },
+    l1d:  { x: 65, y: 93.5, room: 'lounge' },
+    l1e:  { x: 75, y: 93.5, room: 'lounge' },
+    e1:   { x: 24, y: 93.5, room: 'lounge' }
   };
 
-  /* 왼쪽 승강기 코어(x 19%)가 층을 세로로 잇습니다. 나머지는 층마다 복도 한 줄. */
+  /* 왼쪽 승강기 코어(x 24%)가 층을 세로로 잇습니다. 나머지는 층마다 바닥 한 줄. */
   var MAP_EDGES = [
     ['e1', 'e2'], ['e2', 'e3'], ['e3', 'e4'], ['e4', 'ePH'],
     /* PH */
@@ -2439,11 +2458,11 @@
     /* 4F */
     ['e4', 'c4a'], ['c4a', 'c4b'], ['c4b', 'c4c'], ['c4c', 'c4d'],
     /* 3F */
-    ['e3', 'k3a'], ['k3a', 'k3b'], ['k3b', 'k3c'], ['k3c', 'k3d'],
+    ['e3', 'k3a'], ['k3a', 'k3b'], ['k3b', 'k3c'], ['k3c', 'k3d'], ['k3d', 'k3e'],
     /* 2F */
-    ['e2', 'g2a'], ['g2a', 'g2b'], ['g2b', 'g2c'],
+    ['e2', 'g2a'], ['g2a', 'g2b'], ['g2b', 'g2c'], ['g2c', 'g2d'],
     /* 1F */
-    ['e1', 'l1a'], ['l1a', 'l1b'], ['l1b', 'l1c'], ['l1c', 'l1d']
+    ['e1', 'l1a'], ['l1a', 'l1b'], ['l1b', 'l1c'], ['l1c', 'l1d'], ['l1d', 'l1e']
   ];
 
   var MAP_LINK = {};
@@ -2605,10 +2624,49 @@
     return null;
   }
 
+  /* v50 — PC(1024px 이상)에서는 무대를 '남은 화면에 들어가는 가장 큰 사진 크기'로 맞춥니다.
+     사진 비율(1900×1188)을 절대 깨지 않으므로 층 좌표(%)가 어긋나지 않습니다.
+     폰·태블릿은 CSS 너비 100% + 비율 그대로라 여기서는 손대지 않습니다. */
+  var STAGE_RATIO = 1900 / 1188;
+
+  function fitMapStage() {
+    var st = el.mapStage;
+    if (!st) return null;
+    var card = st.parentElement;
+    var wide = (window.innerWidth || 0) >= 1024;
+    if (!wide || !card) {
+      st.style.width = '';
+      st.style.height = '';
+      return null;
+    }
+    var cs = window.getComputedStyle(card);
+    var aw = card.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+    var ah = card.clientHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0);
+    if (!(aw > 0) || !(ah > 0)) return null;
+    var w = Math.floor(Math.min(aw, ah * STAGE_RATIO));
+    var h = Math.floor(w / STAGE_RATIO);
+    if (Math.abs(st.clientWidth - w) > 1 || Math.abs(st.clientHeight - h) > 1) {
+      st.style.width = w + 'px';
+      st.style.height = h + 'px';
+    }
+    return { w: w, h: h };
+  }
+
   function measureStage() {
     if (!el.mapStage) return false;
-    WALK.w = el.mapStage.clientWidth;
+    fitMapStage();
+    /* v50 — 좌표 레이어(mapLayer)의 폭을 기준으로 잽니다.
+       폰에서는 레이어가 무대보다 넓어(사진 좌우 크롭) 건물이 커 보입니다. */
+    var layer = el.mapLayer || el.mapStage;
+    WALK.w = layer.clientWidth;
     WALK.h = el.mapStage.clientHeight;
+    var cardEl = el.mapStage.parentElement;
+    WALK.cardH = cardEl ? cardEl.clientHeight : 0;
+    /* 사진 폭에 비례하는 글자·캐릭터 크기를 CSS 가 쓸 수 있게 --sw 를 넘깁니다. */
+    if (WALK.w && el.mapStage.dataset.sw !== String(WALK.w)) {
+      el.mapStage.dataset.sw = String(WALK.w);
+      el.mapStage.style.setProperty('--sw', WALK.w + 'px');
+    }
     /* 무대 폭에 따라 층 이름표·말풍선을 줄입니다(컨테이너 질의 대신 클래스).
        PC 2단의 좁은 단(약 420px)과 폰이 같은 '좁은 무대'입니다. */
     if (WALK.w) {
@@ -2623,7 +2681,8 @@
     if (!w.el) return;
     var px = (WALK.w || 0) * w.x / 100;
     var py = (WALK.h || 0) * w.y / 100;
-    w.el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px) translate(-50%,-50%)';
+    /* v50 — 2등신 전신 캐릭터는 '발끝'이 층 바닥 좌표에 닿아야 합니다(-100%). */
+    w.el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px) translate(-50%,-100%)';
     w.el.style.zIndex = String(10 + Math.round(w.y));
   }
 
@@ -2891,8 +2950,8 @@
      (대표님 자리 > 새 보고 > 이동 중 > 그 외) — 겹침이 크게 줄고, 순서는 무드가 바뀔 때 돌아갑니다. */
   function bubbleBudget(sw) {
     if (!sw) return 0;
-    if (sw < 460) return 3;
-    if (sw < 620) return 4;
+    if (sw < 640) return 3;   /* 폰(크롭 레이어 531px) — 3개만 */
+    if (sw < 780) return 4;
     return 0;
   }
 
@@ -2907,7 +2966,7 @@
 
   function layoutBubbles() {
     if (!el.mapStage) return;
-    var sw = WALK.w || el.mapStage.clientWidth;
+    var sw = WALK.w || (el.mapLayer || el.mapStage).clientWidth;
     var sh = WALK.h || el.mapStage.clientHeight;
     if (!sw || !sh) return;
 
@@ -2923,18 +2982,18 @@
         .slice(0, budget)
         .forEach(function (w) { allowed[w.id] = true; });
     }
-    var stageRect = el.mapStage.getBoundingClientRect();
+    var stageRect = (el.mapLayer || el.mapStage).getBoundingClientRect();
     var nameRects = declutterNames(sw, sh, order, stageRect);
 
-    /* 캐릭터 몸(머리+이름표)도 장애물로 넣어 말풍선이 얼굴을 가리지 않게 */
+    /* 캐릭터 몸(이름표+전신)도 장애물로 넣어 말풍선이 얼굴을 가리지 않게 합니다.
+       v50 — 발끝 기준으로 그려지므로 offsetWidth 로 가운데를 잡으면 어긋나서,
+       실제 화면 사각형을 재어 씁니다. */
     order.forEach(function (w) {
       if (!w.el) return;
-      var fw = w.el.offsetWidth;
-      var fh = w.el.offsetHeight;
-      var cx = sw * w.x / 100;
-      var cy = sh * w.y / 100;
-      w.figBox = { x: cx - fw / 2, y: cy - fh / 2, w: fw, h: fh };
-      blockers.push({ r: { x: cx - fw / 2 - 2, y: cy - fh / 2 - 2, w: fw + 4, h: fh + 4 }, w: 0.35 });
+      var fr = w.el.getBoundingClientRect();
+      var box = { x: fr.x - stageRect.x, y: fr.y - stageRect.y, w: fr.width, h: fr.height };
+      w.figBox = box;
+      blockers.push({ r: { x: box.x - 2, y: box.y - 2, w: box.w + 4, h: box.h + 4 }, w: 0.35 });
     });
 
     /* 이름표(직함 포함)는 글자가 읽혀야 하므로 더 강한 장애물로 둡니다 */
@@ -2948,9 +3007,11 @@
       blockers.push({ r: { x: tr.x - stageRect.x, y: tr.y - stageRect.y, w: tr.width, h: tr.height }, w: 0.6 });
     });
 
-    /* v49 — 승강기 코어(왼쪽 기둥)와 건물 위쪽 하늘에는 말풍선을 두지 않습니다. */
-    blockers.push({ r: { x: 0, y: 0, w: sw * 0.128, h: sh }, w: 0.5 });
-    blockers.push({ r: { x: 0, y: 0, w: sw, h: sh * 0.072 }, w: 0.4 });
+    /* v50 — 건물 바깥(왼쪽·오른쪽 도시), 옥상 간판, 맨 위 하늘에는 말풍선을 두지 않습니다. */
+    blockers.push({ r: { x: 0, y: 0, w: sw * 0.186, h: sh }, w: 0.6 });
+    blockers.push({ r: { x: sw * 0.815, y: 0, w: sw * 0.185, h: sh }, w: 0.6 });
+    blockers.push({ r: { x: sw * 0.29, y: 0, w: sw * 0.42, h: sh * 0.215 }, w: 0.9 });
+    blockers.push({ r: { x: 0, y: 0, w: sw, h: sh * 0.03 }, w: 0.4 });
 
     order.forEach(function (w) {
       var bub = w.bubble;
@@ -3007,7 +3068,11 @@
     /* 창 폭·2단 전환으로 무대 폭이 바뀌면 0.5초마다 다시 재서 이름표 크기를 맞춥니다. */
     if (now - (WALK.measureAt || 0) > 500) {
       WALK.measureAt = now;
-      if (el.mapStage && el.mapStage.clientWidth && el.mapStage.clientWidth !== WALK.w) {
+      /* v50 — 무대 폭뿐 아니라 '무대를 담은 카드 높이'가 바뀌었 때도 다시 맞춥니다.
+         (PC 첫 렌더에서 카드 높이가 늦게 잡히면 무대가 작게 굳어 버리는 것을 막습니다.) */
+      var cardH = el.mapStage && el.mapStage.parentElement ? el.mapStage.parentElement.clientHeight : 0;
+      if (el.mapStage && el.mapStage.clientWidth &&
+          (el.mapStage.clientWidth !== WALK.w || cardH !== WALK.cardH)) {
         measureStage();
         WALKERS.forEach(moveFig);
         WALKERS.forEach(paintBubble);
@@ -3118,8 +3183,9 @@
         nmTitle.textContent = nmTitleText;
         nm.appendChild(nmTitle);
       }
-      body.appendChild(av);
+      /* v50 — 전신 캐릭터라 이름표는 머리 위에 두고, 발끝이 좌표에 닿게 아래에 그림을 붙입니다. */
       body.appendChild(nm);
+      body.appendChild(av);
 
       fig.appendChild(body);
       fig.addEventListener('click', function () { openSheet(c.id); });
@@ -3184,10 +3250,20 @@
 
     var apvN = apvWaitCount();
 
+    /* v50 — 하단은 얇은 '현재 위치 스트립'입니다. 층 코드(PH/4F/3F/2F/1F)와 방 이름만
+       한 줄로 보여 주고, 자세한 내용은 칩을 눌러 여는 기존 시트가 맡습니다. */
+    function floorShort(roomKey, fallback) {
+      var f = FLOOR_OF[roomKey];
+      if (f) return f.no + ' ' + f.name;
+      return String(fallback || '').replace(/^[^\s]+\s/, '');
+    }
+
     var rows = MAP_CAST.map(function (c) {
       var last = latestBy(c.id);
       var w = walkerOf(c.id);
-      var here = w && MAP_NODES[w.node] ? ROOM_LABEL[MAP_NODES[w.node].room] : '';
+      var roomKey = (w && MAP_NODES[w.node]) ? MAP_NODES[w.node].room
+        : (last && ROOM_LABEL[last.room] ? last.room : '');
+      var here = roomKey ? ROOM_LABEL[roomKey] : '';
       var place = here || (last && ROOM_LABEL[last.room] ? ROOM_LABEL[last.room] : c.place);
 
       if (w && last && (!w.lastSeen || w.lastSeen.id !== last.id)) {
@@ -3201,8 +3277,9 @@
         /* 대표님 카드는 '최근 보고' 대신 역할과 결재 대기 건수를 늘 보여 줍니다. */
         return {
           c: c, p: PEOPLE[c.id], last: last,
-          place: '👑 최상층 · 대표실',
-          status: '총괄 의사결정 · ' + (apvN ? '결재 ' + apvN + '건 대기' : '결재 대기 없음')
+          place: place || '👑 대표실',
+          short: floorShort('boss', 'PH 대표실'),
+          status: apvN ? '결재 ' + apvN + '건 대기' : '결재 대기 없음'
         };
       }
 
@@ -3211,6 +3288,7 @@
         p: PEOPLE[c.id],
         last: last,
         place: place,
+        short: floorShort(roomKey, c.place),
         status: last ? clipText(last.body, 22) : c.duty
       };
     });
@@ -3218,7 +3296,7 @@
     if (!el.mapStatus) return;
 
     var sig = (connected ? '1' : '0') + '|' + apvN + '|' + rows.map(function (r) {
-      return r.c.id + '·' + r.place + '·' + r.status;
+      return r.c.id + '·' + r.short + '·' + r.status;
     }).join('|');
     if (!force && sig === mapSig) return;
     mapSig = sig;
@@ -3244,14 +3322,10 @@
         var top = document.createElement('span');
         top.className = 'map-stat-top';
         var nm = document.createElement('b');
-        nm.textContent = isBoss ? '쭈대표' : pname(row.p);
-        if (isBoss) {
-          var badge = document.createElement('em');
-          badge.className = 'map-stat-boss';
-          badge.textContent = '👑 대표';
-          nm.appendChild(badge);
-        }
+        nm.textContent = isBoss ? '쭈대표' : row.p.name;
+        /* 좁은 칩에서 층 이름이 잘리지 않게 배지는 두지 않습니다(금색 칩이 이미 구분). */
         var pl = document.createElement('i');
+        pl.className = 'map-stat-place';
         top.appendChild(nm);
         top.appendChild(pl);
 
@@ -3270,7 +3344,7 @@
     rows.forEach(function (row, i) {
       var refs = mapCards[i];
       if (!refs) return;
-      if (refs.place.textContent !== row.place) refs.place.textContent = row.place;
+      if (refs.place.textContent !== row.short) refs.place.textContent = row.short;
       if (refs.status.textContent !== row.status) refs.status.textContent = row.status;
     });
   }
@@ -3902,7 +3976,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v49';
+  var APP_VERSION = 'v50';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -5140,6 +5214,7 @@
     el.mapFigs = document.getElementById('mapFigs');
     el.mapBubbles = document.getElementById('mapBubbles');
     el.mapStage = document.getElementById('mapStage');
+    el.mapLayer = document.getElementById('mapLayer');
     el.mapStatus = document.getElementById('mapStatus');
     el.mapSyncChip = document.getElementById('mapSyncChip');
     el.mapLiveDot = document.getElementById('mapLiveDot');

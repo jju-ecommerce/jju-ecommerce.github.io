@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=40">
+<link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
 <div class="app" id="app">
@@ -86,56 +86,59 @@
 
   <main id="main">
 
-    <!-- ============ 🗺️ 오피스 맵 (v49 · 제이엔티인터내셔날 타워 단면) ============ -->
+    <!-- ============ 🗺️ 오피스 맵 (v50 · 실사풍 제이엔티인터내셔날 타워 단면) ============ -->
     <section class="view" id="view-map" aria-label="오피스 맵">
       <div class="map-summary">
         <span class="map-summary-org">🏢 제이엔티인터내셔날 타워</span>
-        <span class="map-summary-sep" aria-hidden="true">·</span>
         <span class="map-summary-live"><span class="live-dot" id="mapLiveDot"></span>대표님 + 4인방 ON</span>
-        <span class="map-summary-sep" aria-hidden="true">·</span>
+        <span class="chip chip-soft map-sync" id="mapSyncChip">로컬 모드</span>
         <span class="map-summary-hint">층을 누르면 바로 입장</span>
       </div>
 
       <div class="card map-card">
         <div class="map-stage" id="mapStage">
-          <!-- 건물 단면(5개 층) — 야경 렌더. 층 경계 y 는 이미지 실측값(1448×1086) 기준입니다.
-               PH 12.0~29.6 / 4F 29.6~47.2 / 3F 47.2~62.6 / 2F 62.6~78.8 / 1F 78.8~97.2 (%) -->
-          <img class="bld-img" src="assets/office-tower-night.jpg" width="1448" height="1086" decoding="async"
+          <!-- 실사풍 건물 단면(5개 층 · 1900×1188) — 층 바닥(밝은 슬래브) y 를 픽셀로 실측했습니다.
+               PH 41.16 / 4F 55.05 / 3F 68.77 / 2F 81.06 / 1F 93.77 (%)
+               건물 가로 18.6~81.3% · 그 왼쪽 유리 승강기 코어 x 24% -->
+          <img class="bld-img" src="assets/office-tower-night.jpg" width="1900" height="1188" decoding="async"
                alt="제이엔티인터내셔날 타워 야경 단면 — 최상층 대표실, 4층 지휘실, 3층 실무층, 2층 대회의실, 1층 로비·라운지">
-          <span class="bld-sign" aria-hidden="true">제이엔티인터내셔날</span>
+          <!-- 사진 좌표계(% )를 그대로 쓰는 겹침 레이어 — 폰에서는 사진 좌우를 잘라
+               건물을 크게 보여 주기 위해 이 레이어만 넓혀 놓습니다(styles.css). -->
+          <div class="map-layer" id="mapLayer">
+            <span class="bld-sign" aria-hidden="true"><b>JNT</b><i>INTERNATIONAL</i></span>
 
-          <!-- 층별 입장 핫스팟 -->
-          <button type="button" class="map-zone zone-ph" data-map-view="approval" aria-label="최상층 대표실 — 결재함 열기">
-            <span class="zone-tag"><b>PH</b><span><i class="fl-ico">👑</i>대표실<small>총괄 의사결정</small></span></span>
-            <span class="zone-live" data-floor-live="boss">대표님</span>
-          </button>
-          <button type="button" class="map-zone zone-command" data-map-room="command" aria-label="4층 지휘실 탭으로 입장">
-            <span class="zone-tag"><b>4F</b><span><i class="fl-ico">👑</i>지휘실</span></span>
-            <span class="zone-live" data-floor-live="command">0명 근무</span>
-          </button>
-          <button type="button" class="map-zone zone-desk" data-map-view="assistants" aria-label="3층 실무층 — 비서 4인방 열기">
-            <span class="zone-tag"><b>3F</b><span><i class="fl-ico">🛠️</i>실무층</span></span>
-            <span class="zone-live" data-floor-live="desk">0명 근무</span>
-          </button>
-          <button type="button" class="map-zone zone-grand" data-map-room="grand" aria-label="2층 대회의실 탭으로 입장">
-            <span class="zone-tag"><b>2F</b><span><i class="fl-ico">🏛️</i>대회의실</span></span>
-            <span class="zone-live" data-floor-live="grand">0명 근무</span>
-          </button>
-          <button type="button" class="map-zone zone-lounge" data-map-room="lounge" aria-label="1층 로비·라운지 탭으로 입장">
-            <span class="zone-tag"><b>1F</b><span><i class="fl-ico">☕</i>로비·라운지</span></span>
-            <span class="zone-live" data-floor-live="lounge">0명 근무</span>
-          </button>
+            <!-- 층별 입장 핫스팟 -->
+            <button type="button" class="map-zone zone-ph" data-map-view="approval" aria-label="최상층 대표실 — 결재함 열기">
+              <span class="zone-tag"><b>PH</b><span><i class="fl-ico">👑</i>대표실<small>총괄 의사결정</small></span></span>
+              <span class="zone-live" data-floor-live="boss">대표님</span>
+            </button>
+            <button type="button" class="map-zone zone-command" data-map-room="command" aria-label="4층 지휘실 탭으로 입장">
+              <span class="zone-tag"><b>4F</b><span><i class="fl-ico">👑</i>지휘실</span></span>
+              <span class="zone-live" data-floor-live="command">0명 근무</span>
+            </button>
+            <button type="button" class="map-zone zone-desk" data-map-view="assistants" aria-label="3층 실무층 — 비서 4인방 열기">
+              <span class="zone-tag"><b>3F</b><span><i class="fl-ico">🛠️</i>실무층</span></span>
+              <span class="zone-live" data-floor-live="desk">0명 근무</span>
+            </button>
+            <button type="button" class="map-zone zone-grand" data-map-room="grand" aria-label="2층 대회의실 탭으로 입장">
+              <span class="zone-tag"><b>2F</b><span><i class="fl-ico">🏛️</i>대회의실</span></span>
+              <span class="zone-live" data-floor-live="grand">0명 근무</span>
+            </button>
+            <button type="button" class="map-zone zone-lounge" data-map-room="lounge" aria-label="1층 로비·라운지 탭으로 입장">
+              <span class="zone-tag"><b>1F</b><span><i class="fl-ico">☕</i>로비·라운지</span></span>
+              <span class="zone-live" data-floor-live="lounge">0명 근무</span>
+            </button>
 
-          <div class="map-figs" id="mapFigs"></div>
-          <div class="map-bubbles" id="mapBubbles"></div>
+            <div class="map-figs" id="mapFigs"></div>
+            <div class="map-bubbles" id="mapBubbles"></div>
+          </div>
+          <p class="map-legend">💡 층을 누르면 입장 · 캐릭터를 누르면 최근 보고 · 위치는 최신 보고 기준</p>
         </div>
-        <p class="map-legend">💡 층을 누르면 입장 · 캐릭터를 누르면 최근 보고 · 👑 최상층은 대표실</p>
       </div>
 
       <div class="card map-bar">
-        <div class="card-head"><h3>대표님 + 4인방 현재 위치</h3><span class="chip chip-soft" id="mapSyncChip">로컬 모드</span></div>
+        <span class="map-bar-label">현재 위치</span>
         <div class="map-status" id="mapStatus"></div>
-        <p class="tiny-note">말풍선과 위치는 AI 서버(office_messages)에 올라온 각 비서의 최신 보고를 따릅니다. 연결 전에는 기기에 저장된 최근 대화를 보여 줍니다.</p>
       </div>
     </section>
 
@@ -816,6 +819,6 @@
   };
 })();
 </script>
-<script src="app.js?v=49" defer></script>
+<script src="app.js?v=50" defer></script>
 </body>
 </html>
