@@ -4510,3 +4510,106 @@ body.has-update .topbar { padding-top: 12px; }
   .side-col .menu-item,
   .side-col .menu-item.menu-extra { font-size: 16px; }
 }
+
+/* ════════════════════════════════════════════════════════════
+   🗺️💬 v51 — '오피스 맵' 탭도 왼쪽 2/3 맵 + 오른쪽 1/3 채팅 2단
+   ────────────────────────────────────────────────────────────
+   대표님 지시(2026-12-01 14:22) — "좋은데 채팅장을 오른쪽 1/3정도라도 넣어줘"
+   · v50 에서 맵 탭의 2단을 풀어 무대를 화면 전체로 키웠는데, 그 오른쪽에
+     대회의실 채팅창을 1/3 폭으로 다시 붙입니다. 맵은 남은 2/3 를 v50 처럼 다 씁니다.
+   · .app.pc-split      = 2단 켜짐 (회의실 탭 = v44 비율 1 : 1.12 그대로)
+     .app.pc-split-map  = 맵 탭 (맵 2 : 채팅 1, 채팅 최소 340px)
+   · 1279px 이하에서는 pc-split 클래스 자체가 붙지 않으므로 이 블록은 PC 전용입니다.
+     (좁은 창에서 맵을 2/3 로 쪼개면 무대도 채팅도 못 쓰게 되므로 그대로 탭 전환)
+   ════════════════════════════════════════════════════════════ */
+@media (min-width: 1280px) {
+  /* ---------- 비율 — 맵 2/3 : 채팅 1/3 ---------- */
+  .app.pc-split-map main {
+    grid-template-columns: minmax(0, 2fr) minmax(360px, 1fr);
+  }
+
+  /* ---------- 왼쪽 단: v50 '맵 탭' 그대로 — 무대가 남은 높이를 다 씁니다 ---------- */
+  .app.pc-split-map #view-map,
+  .app.pc-split-map #view-map.active {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px 12px 10px 16px;
+    overflow: hidden;
+  }
+  .app.pc-split-map #view-map > * { margin-bottom: 0; }
+  .app.pc-split-map #view-map .map-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .app.pc-split-map #view-map .map-bar {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 5px 10px;
+  }
+  .app.pc-split-map #view-map .map-status { flex: 1 1 auto; gap: 6px; }
+  .app.pc-split-map #view-map .map-stat { height: 40px; padding: 3px 8px 3px 5px; gap: 6px; }
+  .app.pc-split-map #view-map .map-stat .map-avatar.char { height: 32px; }
+  .app.pc-split-map #view-map .map-bar-label { display: block; }
+  .app.pc-split-map #view-map .map-legend { display: block; }
+  /* 2/3 단이 아직 좁은 1280~1599 에서는 이름·층만 (최근 보고 한 줄은 숨김) */
+  .app.pc-split-map #view-map .map-stat-status { display: none; }
+  .app.pc-split-map #view-map .map-stat-top { flex-direction: column; align-items: flex-start; gap: 0; }
+  .app.pc-split-map #view-map .map-stat-top i { font-size: 9px; line-height: 1.25; }
+
+  /* ---------- 오른쪽 단: 대회의실 채팅 (1/3 폭에 맞춘 크기) ---------- */
+  .app.pc-split-map #view-office,
+  .app.pc-split-map #view-office.active {
+    padding: 10px 12px 12px 10px;
+  }
+  .app.pc-split-map #view-office .meeting-card { padding: 10px 10px 9px; }
+  .app.pc-split-map #view-office .room-tabs { gap: 3px; padding: 3px; }
+  .app.pc-split-map #view-office .room-tab {
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 2px;
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app.pc-split-map #view-office .room-meta { padding: 6px 3px 5px; font-size: 11px; }
+  .app.pc-split-map #view-office .chat-log { gap: 9px; padding: 8px 2px 4px 0; }
+  .app.pc-split-map #view-office .msg { gap: 7px; }
+  .app.pc-split-map #view-office .avatar { width: 32px; height: 32px; font-size: 12.5px; }
+  .app.pc-split-map #view-office .msg-main,
+  .app.pc-split-map #view-office .msg.boss .msg-main { max-width: calc(100% - 40px); }
+  .app.pc-split-map #view-office .msg-head { gap: 5px; margin-bottom: 3px; }
+  .app.pc-split-map #view-office .msg-name { font-size: 13px; }
+  .app.pc-split-map #view-office .msg-device,
+  .app.pc-split-map #view-office .msg-time { font-size: 11px; }
+  .app.pc-split-map #view-office .bubble { padding: 9px 12px; font-size: 15.5px; line-height: 1.55; }
+  .app.pc-split-map #view-office .composer { gap: 6px; padding: 6px 7px; }
+  .app.pc-split-map #view-office .composer .plus-btn { width: 42px; height: 42px; font-size: 22px; }
+  .app.pc-split-map #view-office .composer .pic-btn { width: 44px; height: 44px; font-size: 22px; }
+  .app.pc-split-map #view-office .composer input { font-size: 15.5px; padding: 8px 2px; }
+  .app.pc-split-map #view-office .composer .send-btn { padding: 11px 15px; font-size: 14.5px; }
+  .app.pc-split-map #view-office .mention-menu { min-width: 170px; }
+}
+
+/* 1280~1439 (13.3형 등) — 채팅 1/3 단이 360~400px 이라 입력창 자리를 벌기 위해
+   버튼만 한 단계 줄입니다(터치 가능한 38~40px 유지). */
+@media (min-width: 1280px) and (max-width: 1519px) {
+  .app.pc-split-map #view-office .composer { gap: 5px; padding: 5px 6px; }
+  .app.pc-split-map #view-office .composer .plus-btn { width: 38px; height: 38px; font-size: 20px; }
+  .app.pc-split-map #view-office .composer .pic-btn { width: 40px; height: 40px; font-size: 20px; }
+  .app.pc-split-map #view-office .composer .send-btn { padding: 10px 12px; font-size: 13px; }
+  .app.pc-split-map #view-office .bubble { font-size: 15px; }
+}
+
+/* 2/3 단이 넉넉해지는 1600px 이상 — v50 전체 화면과 같은 스트립(최근 보고 한 줄 포함) */
+@media (min-width: 1600px) {
+  .app.pc-split-map #view-map .map-stat-status { display: block; }
+  .app.pc-split-map #view-map .map-stat-top { flex-direction: row; align-items: baseline; gap: 4px; }
+  .app.pc-split-map #view-map .map-stat-top i { font-size: 9.5px; }
+}

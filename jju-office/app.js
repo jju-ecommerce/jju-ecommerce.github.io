@@ -359,13 +359,16 @@
     save();
   }
 
-  /* ---------------- 🖥️ PC 2단 배치 (v44 → v50 조정) ----------------
-     1280px 이상 PC 에서 '회의실'을 볼 때는 두 화면을 좌우로 함께 보여 줍니다.
-       왼쪽 = 오피스 맵 + 그 아래 4인방 배치 카드 / 오른쪽 = 대회의실 채팅창
-     · v50: '오피스 맵' 탭은 2단을 풀고 무대를 화면 전체로 키웁니다(대표님 지시).
+  /* ---------------- 🖥️ PC 2단 배치 (v44 → v51 조정) ----------------
+     1280px 이상 PC 에서 '회의실'·'오피스 맵'을 볼 때 두 화면을 좌우로 함께 보여 줍니다.
+       왼쪽 = 오피스 맵 (+ 아래 현재 위치 스트립) / 오른쪽 = 대회의실 채팅창
+     · v51: '오피스 맵' 탭에서도 오른쪽에 채팅창을 붙입니다 — 맵 2/3 : 채팅 1/3
+       (대표님 지시 2026-12-01 "좋은데 채팅장을 오른쪽 1/3정도라도 넣어줘").
+     · '회의실' 탭은 v44 비율 그대로(대화가 주인공이라 채팅칸이 더 넓습니다).
      · 폭 판정은 window.innerWidth 하나만 봅니다(창을 줄여 1279px 이하가 되면 곧바로 해제).
      · 1279px 이하(폰·태블릿·좁은 창)는 예전처럼 탭 전환 방식 그대로입니다.
-     · 클래스(app.pc-split)만 켜고 끄고, 배치는 styles.css 의 @media (min-width:1280px) 가 맡습니다. */
+     · 클래스(app.pc-split = 2단 켜짐, app.pc-split-map = 맵 탭 2:1 비율)만 켜고 끄고,
+       실제 배치는 styles.css 의 @media (min-width:1280px) 가 맡습니다. */
   var PC_SPLIT_MIN = 1280;
 
   function pcSplitWide() {
@@ -376,9 +379,15 @@
 
   function pcSplitWanted() {
     if (!pcSplitWide()) return false;
-    /* v50 — '오피스 맵' 탭은 무대를 화면 전체로 키웁니다(2단 해제).
-       '회의실' 탭에서는 v44 그대로 왼쪽 맵 + 오른쪽 채팅 2단을 유지합니다. */
-    return state.view === 'office';
+    /* v51 — '회의실' 탭과 '오피스 맵' 탭 모두 왼쪽 맵 + 오른쪽 채팅 2단입니다.
+       (v50 에서 맵 탭만 2단을 풀었던 것을 되살렸습니다 — v51 대표님 피드백) */
+    return state.view === 'office' || state.view === 'map';
+  }
+
+  /* 2단 비율 종류 — 'map' 이면 맵 2/3 : 채팅 1/3, 그 밖의 2단은 v44 비율. */
+  function pcSplitKind() {
+    if (!pcSplitWanted()) return '';
+    return state.view === 'map' ? 'map' : 'office';
   }
 
   /* 지금 2단(맵+회의실 동시)으로 보이는 중인가 — 채팅 관련 동작의 판정에 씁니다. */
@@ -411,24 +420,30 @@
     }, 1200);
   }
 
-  /* 클래스 상태를 지금 화면 폭·탭에 맞춥니다. 바뀌었으면 true. */
+  /* 클래스 상태를 지금 화면 폭·탭에 맞춥니다. 바뀌었으면 true.
+     v51 — 2단 켜짐(pc-split)과 함께 '맵 탭 2:1 비율'(pc-split-map)도 맞춥니다.
+     맵↔회의실 탭을 오가면 2단은 그대로여도 비율이 바뀌므로 둘 다 비교합니다. */
   function syncPcSplit() {
     var app = document.getElementById('app');
     if (!app) return false;
-    var on = pcSplitWanted();
+    var kind = pcSplitKind();
+    var on = !!kind;
     var was = app.classList.contains('pc-split');
-    if (on === was) return false;
+    var wasMap = app.classList.contains('pc-split-map');
+    if (on === was && (kind === 'map') === wasMap) return false;
     app.classList.toggle('pc-split', on);
-    if (on) {
-      /* 맵이 display:none → 보이는 상태로 바뀌었으니 크기를 다시 재고 캐릭터를 깨웁니다. */
-      window.requestAnimationFrame(function () {
-        if (!pcSplitOn()) return;
-        if (measureStage()) { WALKERS.forEach(moveFig); layoutBubbles(); }
-        startMapWalk();
-      });
-    } else if (state.view !== 'map') {
-      stopMapWalk();
+    app.classList.toggle('pc-split-map', kind === 'map');
+    if (!on) {
+      if (state.view !== 'map') stopMapWalk();
+      return true;
     }
+    /* 맵이 display:none → 보이는 상태로 바뀌었거나, 단 폭이 바뀌었으니
+       크기를 다시 재고 캐릭터를 깨웁니다. */
+    window.requestAnimationFrame(function () {
+      if (!pcSplitOn()) return;
+      if (measureStage()) { WALKERS.forEach(moveFig); layoutBubbles(); }
+      startMapWalk();
+    });
     return true;
   }
 
@@ -461,6 +476,8 @@
       var v = target;
       v.scrollTop = 0;
       if (name === 'map' && prev !== name) pulseCol('map');
+      /* v51 — 맵 탭에서도 오른쪽 채팅창이 함께 보입니다: 최신 글이 보이게 내려 둡니다. */
+      if (name === 'map' && pcSplitOn()) window.requestAnimationFrame(scrollChat);
     }
     if (name === 'tasks') {
       renderTasks();
@@ -3976,7 +3993,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v50';
+  var APP_VERSION = 'v51';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
