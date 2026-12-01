@@ -3993,7 +3993,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v51';
+  var APP_VERSION = 'v52';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -4467,6 +4467,26 @@
       title: '주간 유튜브 추천 3선 대본 (11/23)',
       desc: '월요일 08:30 루틴 — 주제 3선과 전체 대본·큐시트',
       file: 'assets/weekly-youtube-3picks-2026-11-23.md', size: '49KB', tags: ['유튜브', '대본', '주간루틴'], date: '2026-11-23' },
+
+    /* 유튜브 대본 11~14회 — [유튜브_대본] 시트 13~16행 (v52 추가)
+       제목·행·작성자는 2026-12-01 대회의실 보고(하루 팀장 16:51 · 주드 총괄이사 16:51)에서
+       확인한 값이고, 링크는 위 '스레드·유튜브 대본 통합 시트'와 같은 검증된 시트 주소입니다. */
+    { id: 'doc-yt-11', cat: 'doc', kind: 'sheet',
+      title: '유튜브 [11회] 1688 최저가 보고 마진 다 깎이는 이유',
+      desc: '유튜브_대본 13행 · 옵션 단가·부피무게·통관 체크 3가지 (하루 팀장 작성, 약 9분 30초)',
+      url: 'https://docs.google.com/spreadsheets/d/1KtpmojsNcgc8XKS03RVwJzrX6C151Rb9eTBhF4O3cJI/edit', tags: ['유튜브', '대본', '11회', '1688', '통관'], date: '2026-11-30', locked: true },
+    { id: 'doc-yt-12', cat: 'doc', kind: 'sheet',
+      title: '유튜브 [12회] 쿠팡 주문이행 90점 아래면 전 상품 노출 정지',
+      desc: '유튜브_대본 14행 · 11/26 바뀐 기준(평가 7일→14일, 경고 85→90점)과 1인 셀러 출고 루틴 (하루 팀장 작성)',
+      url: 'https://docs.google.com/spreadsheets/d/1KtpmojsNcgc8XKS03RVwJzrX6C151Rb9eTBhF4O3cJI/edit', tags: ['유튜브', '대본', '12회', '쿠팡', '주문이행'], date: '2026-11-30', locked: true },
+    { id: 'doc-yt-13', cat: 'doc', kind: 'sheet',
+      title: '유튜브 [13회] 매출은 있는데 세금 낼 때 막막한 이유',
+      desc: '유튜브_대본 15행 · 매출의 10%는 부가세 — 세금 통장 따로 떼두는 습관 (하루 팀장 작성, 약 9분)',
+      url: 'https://docs.google.com/spreadsheets/d/1KtpmojsNcgc8XKS03RVwJzrX6C151Rb9eTBhF4O3cJI/edit', tags: ['유튜브', '대본', '13회', '세금', '부가세'], date: '2026-11-30', locked: true },
+    { id: 'doc-yt-14', cat: 'doc', kind: 'sheet',
+      title: '유튜브 [14회] AI로 1688 소싱, 어디까지 될까?',
+      desc: '유튜브_대본 16행 · 다온 과장 작성 — AI 직원 4명 굴려본 현실 후기 (12/1 등록)',
+      url: 'https://docs.google.com/spreadsheets/d/1KtpmojsNcgc8XKS03RVwJzrX6C151Rb9eTBhF4O3cJI/edit', tags: ['유튜브', '대본', '14회', 'AI소싱', '1688'], date: '2026-12-01', locked: true },
 
     /* 유틸리티 */
     { id: 'util-office-app', cat: 'util', kind: 'app',
