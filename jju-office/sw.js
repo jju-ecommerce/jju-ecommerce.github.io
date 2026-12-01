@@ -1,12 +1,13 @@
 /* 쭈대표 AI 오피스 · service worker */
-var CACHE = 'jju-office-v42';
+var CACHE = 'jju-office-v43';
 var ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
-  './assets/office-floorplan.jpg',
   './assets/boss-avatar.png',
+  './assets/boss.png',
+  './assets/office-tower-night.jpg',
   './assets/jju-ecom-logo-transparent.png',
   './assets/jnt-logo-luxury-mono.png',
   './assets/coupang-breakeven-roas-396.csv',

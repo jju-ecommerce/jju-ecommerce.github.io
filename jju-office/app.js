@@ -40,10 +40,18 @@
     boss: '<svg class="char-svg" viewBox="0 0 64 64" role="presentation" focusable="false" aria-hidden="true"><rect width="64" height="64" fill="#8A5A2B"/><ellipse cx="32" cy="63" rx="31" ry="12" fill="#6E451C"/><rect x="27.4" y="35" width="9.2" height="12" rx="4.2" fill="#E3B48F"/><path d="M2 64 C2 51.6 15.6 45 32 45 C48.4 45 62 51.6 62 64 Z" fill="#33281E"/><path d="M27 45.2 C30 45.1 34 45.1 37 45.2 L34.4 54.2 L29.6 54.2 Z" fill="#FFF8EC"/><path d="M27 45.2 L31.4 45.2 L32 48.8 L28.1 49.6 Z" fill="#2B221A"/><path d="M37 45.2 L32.6 45.2 L32 48.8 L35.9 49.6 Z" fill="#2B221A"/><path d="M32 47.6 L34 50.6 L32 58.8 L30 50.6 Z" fill="#C79A3B"/><path d="M34 50.6 L33.2 53.4 L34.4 54.2 L35 51.6 Z" fill="#E3B14C"/><circle cx="44.8" cy="52.6" r="2.1" fill="#E9C464"/><circle cx="44.8" cy="52.6" r="0.9" fill="#FFF0C6"/><circle cx="32" cy="30.8" r="15.8" fill="#F4CFAE"/><circle cx="16.8" cy="32.0" r="3.1" fill="#E4B996"/><circle cx="47.2" cy="32.0" r="3.1" fill="#E4B996"/><path d="M15.6 27.2 C15.8 18.2 22.8 12.6 32 12.6 C41.4 12.6 48.4 18.4 48.4 27.4 C46.6 22.8 42.4 20.8 37.8 21.4 C34.2 21.8 32.6 23.2 28.6 22.6 C24 21.8 19.4 22.8 15.6 27.2 Z" fill="#2B2118"/><path d="M34.2 13.2 C33.6 16.2 33.3 18.8 33.2 21.6" stroke="#4E3E30" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M17.2 23.6 C16.4 26.6 16.2 29.6 16.6 32" stroke="#7E7264" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M46.8 23.6 C47.6 26.6 47.8 29.6 47.4 32" stroke="#7E7264" stroke-width="1.2" fill="none" stroke-linecap="round"/><path d="M15.9 26.6 C15.1 30.4 15.3 33.8 16.3 36 C17.3 33 17.7 29.8 17.3 26.2 Z" fill="#241C14"/><path d="M48.1 26.6 C48.9 30.4 48.7 33.8 47.7 36 C46.7 33 46.3 29.8 46.7 26.2 Z" fill="#241C14"/><rect x="23.9" y="27.4" width="4.4" height="1.7" rx="0.85" fill="#241C14"/><rect x="35.7" y="27.4" width="4.4" height="1.7" rx="0.85" fill="#241C14"/><g class="char-eyes"><circle cx="26.4" cy="32.6" r="2.5" fill="#2A221B"/><circle cx="37.6" cy="32.6" r="2.5" fill="#2A221B"/><circle cx="25.65" cy="31.7" r="0.85" fill="#FFFFFF"/><circle cx="36.85" cy="31.7" r="0.85" fill="#FFFFFF"/></g><ellipse cx="21" cy="37.2" rx="3.2" ry="1.9" fill="#FF8A75" opacity="0.38"/><ellipse cx="43" cy="37.2" rx="3.2" ry="1.9" fill="#FF8A75" opacity="0.38"/><path d="M28.4 39.2 Q32 42.4 35.6 39.2" stroke="#A65C48" stroke-width="1.9" stroke-linecap="round" fill="none"/><path d="M28.2 45.2 C30 45.6 34 45.6 35.8 45.2" stroke="#FFF8EC" stroke-width="1" fill="none" opacity="0.5"/></svg>'
   };
 
-  /* 아바타 칸(.map-avatar) 안에 캐릭터 그림(또는 사진)을 채웁니다. */
-  function paintAvatar(node, id) {
+  /* v49 — 오피스 맵·시트에서만 쓰는 대표님 캐릭터(avatar-draft 초안 → assets/boss.png).
+     채팅 말풍선의 공식 캐리커쳐(assets/boss-avatar.png)는 그대로 둡니다. */
+  var CHAR_ART_MAP = {
+    boss: '<img class="char-img" src="assets/boss.png" alt="쭈대표 캐릭터" width="64" height="64" decoding="async">'
+  };
+
+  /* 아바타 칸(.map-avatar) 안에 캐릭터 그림(또는 사진)을 채웁니다.
+     mapArt=true 면 오피스 맵용 그림이 있으면 그것을 씁니다(대표님). */
+  function paintAvatar(node, id, mapArt) {
     if (!node) return;
-    node.innerHTML = '<span class="avatar-face">' + (CHAR_ART[id] || '') + '</span>';
+    var art = (mapArt && CHAR_ART_MAP[id]) || CHAR_ART[id] || '';
+    node.innerHTML = '<span class="avatar-face">' + art + '</span>';
     var img = node.querySelector('img.char-img');
     if (!img) return;
     function useFallback() {
@@ -2388,50 +2396,54 @@
   /* ---------------- 🗺️ 오피스 맵 ---------------- */
   /* 캐릭터는 평면도(1402×1122) 위 노드를 그래프로 이어 실제로 걸어 다닙니다.
      노드의 room 값에 따라 말풍선 멘트와 '현재 위치' 카드가 방에 맞춰 바뀝니다. */
+  /* v49 — 무대는 고층건물 단면(1F 로비·라운지 / 2F 대회의실 / 3F 실무층 /
+     4F 지휘실 / PH 대표실). 좌표는 무대 폭·높이의 %이고, 왼쪽 승강기 코어(x 16%)가
+     층을 잇는 통로입니다. 캐릭터는 같은 층에서는 복도를 걷고, 층이 다르면 코어를 탑니다. */
   var MAP_NODES = {
-    /* 👑 지휘실 · 중앙 사무 공간 */
-    topC:    { x: 57,   y: 26,   room: 'command' },
-    topL:    { x: 44,   y: 25.5, room: 'command' },
-    cmdL:    { x: 42.5, y: 21.5, room: 'command' },
-    topR:    { x: 68,   y: 25.5, room: 'command' },
-    cmdR:    { x: 75,   y: 21.5, room: 'command' },
-    topRR:   { x: 76.5, y: 27,   room: 'command' },
-    d1:      { x: 49,   y: 33,   room: 'command' },
-    d2:      { x: 63.5, y: 47,   room: 'command' },
-    d3:      { x: 48,   y: 60,   room: 'command' },
-    midT:    { x: 56.5, y: 34,   room: 'command' },
-    midM:    { x: 56.5, y: 46,   room: 'command' },
-    midL:    { x: 56.5, y: 60,   room: 'command' },
-    midB:    { x: 53,   y: 74,   room: 'command' },
-    midBB:   { x: 52,   y: 87,   room: 'command' },
-    leftT:   { x: 37,   y: 26,   room: 'command' },
-    leftM:   { x: 37,   y: 46,   room: 'command' },
-    leftL:   { x: 37,   y: 68,   room: 'command' },
-    leftB:   { x: 37,   y: 84,   room: 'command' },
-    botL:    { x: 45,   y: 89,   room: 'command' },
-    bMid:    { x: 46,   y: 71,   room: 'command' },
-    rMid:    { x: 76.5, y: 42,   room: 'command' },
-    /* 🏛️ 대회의실 */
-    door:    { x: 34,   y: 23.5, room: 'grand' },
-    gTopR:   { x: 30.5, y: 21,   room: 'grand' },
-    gTopL:   { x: 20,   y: 22,   room: 'grand' },
-    gMid:    { x: 31,   y: 47,   room: 'grand' },
-    gBot:    { x: 29.5, y: 70,   room: 'grand' },
-    /* ☕ 라운지 */
-    lngIn:   { x: 63,   y: 88,   room: 'lounge' },
-    lngSofa: { x: 70,   y: 79.5, room: 'lounge' },
-    lngBar:  { x: 85.5, y: 71.5, room: 'lounge' }
+    /* 👑 PH · 대표실 */
+    phL:  { x: 30, y: 24.6, room: 'boss' },
+    phD:  { x: 50, y: 24.6, room: 'boss' },
+    phR:  { x: 66, y: 24.6, room: 'boss' },
+    phT:  { x: 79, y: 24.6, room: 'boss' },
+    ePH:  { x: 19, y: 24.6, room: 'boss' },
+    /* 👑 4F · 지휘실(전략기획) */
+    c4a:  { x: 30, y: 42.2, room: 'command' },
+    c4b:  { x: 42, y: 42.2, room: 'command' },
+    c4c:  { x: 56, y: 42.2, room: 'command' },
+    c4d:  { x: 68, y: 42.2, room: 'command' },
+    e4:   { x: 19, y: 42.2, room: 'command' },
+    /* 🛠️ 3F · 소싱·콘텐츠 실무층 */
+    k3a:  { x: 30, y: 57.6, room: 'desk' },
+    k3b:  { x: 51, y: 57.6, room: 'desk' },
+    k3c:  { x: 72, y: 57.6, room: 'desk' },
+    k3d:  { x: 82, y: 57.6, room: 'desk' },
+    e3:   { x: 19, y: 57.6, room: 'desk' },
+    /* 🏛️ 2F · 대회의실 */
+    g2a:  { x: 30, y: 73.8, room: 'grand' },
+    g2b:  { x: 52, y: 73.8, room: 'grand' },
+    g2c:  { x: 74, y: 73.8, room: 'grand' },
+    e2:   { x: 19, y: 73.8, room: 'grand' },
+    /* ☕ 1F · 로비·라운지 */
+    l1a:  { x: 30, y: 93.2, room: 'lounge' },
+    l1b:  { x: 50, y: 93.2, room: 'lounge' },
+    l1c:  { x: 62, y: 93.2, room: 'lounge' },
+    l1d:  { x: 76, y: 93.2, room: 'lounge' },
+    e1:   { x: 19, y: 93.2, room: 'lounge' }
   };
 
+  /* 왼쪽 승강기 코어(x 19%)가 층을 세로로 잇습니다. 나머지는 층마다 복도 한 줄. */
   var MAP_EDGES = [
-    ['topC', 'topL'], ['topL', 'leftT'], ['topL', 'cmdL'],
-    ['topC', 'topR'], ['topR', 'cmdR'], ['topR', 'topRR'],
-    ['topC', 'midT'], ['midT', 'd1'], ['midT', 'midM'], ['midM', 'd2'],
-    ['midM', 'midL'], ['midL', 'd3'], ['midL', 'midB'], ['midB', 'midBB'],
-    ['midBB', 'botL'], ['botL', 'leftB'], ['leftB', 'leftL'], ['leftL', 'leftM'], ['leftM', 'leftT'],
-    ['midB', 'bMid'], ['bMid', 'leftL'], ['topRR', 'rMid'],
-    ['midBB', 'lngIn'], ['lngIn', 'lngSofa'], ['lngSofa', 'lngBar'],
-    ['leftT', 'door'], ['door', 'gTopR'], ['gTopR', 'gTopL'], ['gTopR', 'gMid'], ['gMid', 'gBot']
+    ['e1', 'e2'], ['e2', 'e3'], ['e3', 'e4'], ['e4', 'ePH'],
+    /* PH */
+    ['ePH', 'phL'], ['phL', 'phD'], ['phD', 'phR'], ['phR', 'phT'],
+    /* 4F */
+    ['e4', 'c4a'], ['c4a', 'c4b'], ['c4b', 'c4c'], ['c4c', 'c4d'],
+    /* 3F */
+    ['e3', 'k3a'], ['k3a', 'k3b'], ['k3b', 'k3c'], ['k3c', 'k3d'],
+    /* 2F */
+    ['e2', 'g2a'], ['g2a', 'g2b'], ['g2b', 'g2c'],
+    /* 1F */
+    ['e1', 'l1a'], ['l1a', 'l1b'], ['l1b', 'l1c'], ['l1c', 'l1d']
   ];
 
   var MAP_LINK = {};
@@ -2440,7 +2452,7 @@
     (MAP_LINK[e[1]] = MAP_LINK[e[1]] || []).push(e[0]);
   });
 
-  /* 노드 그래프 최단 경로(BFS) — 복도만 따라 걷게 합니다. */
+  /* 노드 그래프 최단 경로(BFS) — 복도와 승강기 코어만 따라 걷게 합니다. */
   function mapPath(from, to) {
     if (!MAP_NODES[from] || !MAP_NODES[to] || from === to) return [];
     var prev = {};
@@ -2473,60 +2485,91 @@
 
   var MAP_CAST = [
     {
-      id: 'director', station: 'topC', bubble: 'right',
+      /* 대표님은 최상층 대표실에 늘 있습니다 — 층을 옮기지 않고, 자리에서 의사결정만 합니다. */
+      id: 'boss', station: 'phD', bubble: 'right',
+      place: '👑 대표실 · 최상층', duty: '총괄 의사결정',
+      spots: ['phD'], trips: [], speed: 0, tripChance: 0,
+      moods: {
+        boss: ['결재 검토 중', '전사 방향 정리', '보고 확인 중', '의사결정 대기'],
+        command: ['지휘실 점검'], grand: ['대회의실 입장'], lounge: ['라운지 잠깐'],
+        walk: ['자리 이동 중']
+      }
+    },
+    {
+      id: 'director', station: 'c4a', bubble: 'right',
       place: '👑 지휘실', duty: '지휘실 대기 · 지시 대기',
-      spots: ['topC', 'cmdL', 'topR', 'topL', 'cmdR'],
-      trips: ['lngBar', 'gTopR', 'topRR'],
-      speed: 4.2, tripChance: 0.14,
+      spots: ['c4a', 'c4b', 'c4c'],
+      trips: ['phR', 'g2b', 'l1c', 'k3c'],
+      speed: 4.2, tripChance: 0.16,
       moods: {
         command: ['지시 정리 중', '원고 사실 검수', '발행·시트 확인', '소싱 4종 취합', '4인방 보고 대기'],
+        desk: ['실무층 점검', '시트 반영 확인', '진행 상황 취합'],
+        boss: ['대표실 보고 중', '결재 안건 정리'],
         grand: ['대회의실 입장', '회의 준비 중', '보고 한 줄 정리'],
         lounge: ['커피 한 잔', '잠깐 환기 중', '라운지에서 정리'],
-        walk: ['이동 중…', '자리 비움', '잠시 이동']
+        walk: ['이동 중…', '자리 비움', '엘리베이터 탑승']
       }
     },
     {
-      id: 'jju1', station: 'd1', bubble: 'up',
-      place: '👑 지휘실 워크스테이션', duty: '1번 채널 대기 중',
-      spots: ['d1', 'leftT', 'leftM', 'leftL'],
-      trips: ['lngSofa', 'gTopL', 'topC'],
-      speed: 4.8, tripChance: 0.16,
+      id: 'jju1', station: 'k3a', bubble: 'up',
+      place: '🛠️ 3F 실무층', duty: '1번 채널 대기 중',
+      spots: ['k3a', 'k3b', 'k3d'],
+      trips: ['g2a', 'l1c', 'c4b', 'phR'],
+      speed: 4.8, tripChance: 0.15,
       moods: {
-        command: ['스레드 체크 중', '유튜브 대본 작성', '소싱 확인 중', '1번 원고 다듬기'],
+        desk: ['스레드 체크 중', '유튜브 대본 작성', '소싱 확인 중', '1번 원고 다듬기'],
+        command: ['지휘실 보고 중', '지시 받는 중'],
+        boss: ['대표실 보고 중', '결재 요청'],
         grand: ['대본 공유 중', '주제 3종 정리', '회의실 대기'],
         lounge: ['커피 타는 중', '머리 식히는 중'],
-        walk: ['이동 중…', '복도 지나는 중']
+        walk: ['이동 중…', '복도 지나는 중', '엘리베이터 탑승']
       }
     },
     {
-      id: 'jju2', station: 'd2', bubble: 'up',
-      place: '👑 지휘실 워크스테이션', duty: '2번 채널 대기 중',
-      spots: ['d2', 'topRR', 'rMid'],
-      trips: ['lngBar', 'gBot', 'topL'],
-      speed: 4.6, tripChance: 0.14,
+      id: 'jju2', station: 'k3b', bubble: 'up',
+      place: '🛠️ 3F 실무층', duty: '2번 채널 대기 중',
+      spots: ['k3b', 'k3c'],
+      trips: ['g2c', 'l1b', 'c4c', 'phR'],
+      speed: 4.6, tripChance: 0.15,
       moods: {
-        command: ['1688 신상품 서칭', '2번 채널 체크', '소싱가 비교 중', '원고 발행 확인'],
+        desk: ['1688 신상품 서칭', '2번 채널 체크', '소싱가 비교 중', '원고 발행 확인'],
+        command: ['지휘실 보고 중', '소싱 취합 중'],
+        boss: ['대표실 보고 중', '결재 요청'],
         grand: ['1688 후보 공유', '신상품 정리 중', '회의실 대기'],
         lounge: ['커피 한 모금', '소파에서 점검'],
-        walk: ['이동 중…', '1688 보러 가는 중']
+        walk: ['이동 중…', '1688 보러 가는 중', '엘리베이터 탑승']
       }
     },
     {
-      id: 'jju3', station: 'd3', bubble: 'up',
-      place: '👑 지휘실 워크스테이션', duty: '3번 채널 대기 중',
-      spots: ['d3', 'midB', 'bMid', 'botL'],
-      trips: ['gBot', 'lngSofa', 'topL'],
-      speed: 5, tripChance: 0.14,
+      id: 'jju3', station: 'k3c', bubble: 'up',
+      place: '🛠️ 3F 실무층', duty: '3번 채널 대기 중',
+      spots: ['k3c', 'k3d', 'k3b'],
+      trips: ['g2b', 'l1c', 'c4b'],
+      speed: 5, tripChance: 0.15,
       moods: {
-        command: ['3번 채널 체크', '업리카 세션 확인', '오늘 할 일 정리', '소싱 확인 중'],
+        desk: ['3번 채널 체크', '업리카 세션 확인', '오늘 할 일 정리', '소싱 확인 중'],
+        command: ['지휘실 보고 중', '일정 조율 중'],
+        boss: ['대표실 보고 중'],
         grand: ['발행 결과 공유', '체크리스트 정리', '회의실 대기'],
         lounge: ['잠깐 숨 고르기', '라운지 대기'],
-        walk: ['이동 중…', '잠시 자리 비움']
+        walk: ['이동 중…', '잠시 자리 비움', '엘리베이터 탑승']
       }
     }
   ];
 
-  var ROOM_LABEL = { grand: '🏛️ 대회의실', command: '👑 지휘실', lounge: '☕ 라운지' };
+  /* 층 이름 — 이동 중 말풍선("▲ 대표실로 이동")과 상태 카드에 씁니다. */
+  var FLOOR_OF = {
+    boss:    { no: 'PH', name: '대표실',   idx: 5 },
+    command: { no: '4F', name: '지휘실',   idx: 4 },
+    desk:    { no: '3F', name: '실무층',   idx: 3 },
+    grand:   { no: '2F', name: '대회의실', idx: 2 },
+    lounge:  { no: '1F', name: '로비·라운지', idx: 1 }
+  };
+
+  var ROOM_LABEL = {
+    grand: '🏛️ 대회의실', command: '👑 지휘실', lounge: '☕ 라운지',
+    boss: '👑 대표실', desk: '🛠️ 실무층'
+  };
 
   function latestBy(author) {
     var latest = null;
@@ -2566,6 +2609,13 @@
     if (!el.mapStage) return false;
     WALK.w = el.mapStage.clientWidth;
     WALK.h = el.mapStage.clientHeight;
+    /* 무대 폭에 따라 층 이름표·말풍선을 줄입니다(컨테이너 질의 대신 클래스).
+       PC 2단의 좁은 단(약 420px)과 폰이 같은 '좁은 무대'입니다. */
+    if (WALK.w) {
+      el.mapStage.classList.toggle('is-tight', WALK.w < 540);
+      el.mapStage.classList.toggle('is-mid', WALK.w >= 540 && WALK.w < 720);
+      el.mapStage.classList.toggle('is-wide', WALK.w >= 760);
+    }
     return !!(WALK.w && WALK.h);
   }
 
@@ -2597,6 +2647,11 @@
     var cfg = w.cfg;
     var trip = Math.random() < (cfg.tripChance || 0.18);
     var pool = (trip ? cfg.trips : cfg.spots) || [cfg.station];
+    /* 대표님처럼 한 자리에만 있는 사람은 목적지가 비어 있습니다 — 그냥 자리를 지킵니다. */
+    if (!pool || !pool.length) {
+      w.idleUntil = now + 6000;
+      return;
+    }
     var goal = pool[Math.floor(Math.random() * pool.length)];
     if (goal === w.node && pool.length > 1) {
       goal = pool[(pool.indexOf(goal) + 1) % pool.length];
@@ -2613,9 +2668,14 @@
 
     var goalRoom = (MAP_NODES[goal] || {}).room;
     var curRoom = (MAP_NODES[w.node] || {}).room;
-    w.moveLabel = goalRoom !== curRoom
-      ? (goalRoom === 'grand' ? '대회의실로 이동' : goalRoom === 'lounge' ? '라운지로 이동' : '지휘실로 복귀')
-      : '';
+    if (goalRoom !== curRoom) {
+      /* 층이 다르면 승강기 코어를 탑니다 — ▲(위층으로) / ▼(아래층으로) */
+      var gf = FLOOR_OF[goalRoom] || {};
+      var cf = FLOOR_OF[curRoom] || {};
+      w.moveLabel = ((gf.idx || 0) > (cf.idx || 0) ? '▲ ' : '▼ ') + (gf.name || '이동') + '로 이동';
+    } else {
+      w.moveLabel = '';
+    }
     w.mood = w.moveLabel || pickPhrase(cfg.moods.walk, w.mood);
     w.moodUntil = now + 3400 + Math.random() * 1600;
     paintBubble(w);
@@ -2678,6 +2738,13 @@
     return (window.innerWidth || document.documentElement.clientWidth || 0) < 480;
   }
 
+  function bubbleClip() {
+    var sw = WALK.w || (el.mapStage ? el.mapStage.clientWidth : 0);
+    if (sw && sw < 540) return 9;
+    if (sw && sw < 720) return 14;
+    return narrowScreen() ? 12 : 18;
+  }
+
   function paintBubble(w) {
     if (!w.bubble) return;
     var txtEl = w.bubble.querySelector('.bub-txt');
@@ -2685,7 +2752,7 @@
     var txt = w.mood || w.cfg.duty;
     if (w.showLatest) {
       var last = latestBy(w.id);
-      if (last && last.body) txt = clipText(last.body, narrowScreen() ? 12 : 18);
+      if (last && last.body) txt = clipText(last.body, bubbleClip());
     }
     if (txtEl.textContent === txt) return;
     txtEl.textContent = txt;
@@ -2746,7 +2813,7 @@
     return { x: fx + fw + gap, y: cy - bh / 2, w: bw, h: bh };
   }
 
-  function bubScore(r, placed, blockers, sw, sh) {
+  function bubScore(r, placed, blockers, sw, sh, owner) {
     var out = 0;
     if (r.x < 2) out += 2 - r.x;
     if (r.y < 2) out += 2 - r.y;
@@ -2756,7 +2823,12 @@
     for (var i = 0; i < placed.length; i++) over += overlapArea(r, placed[i]);
     var blocked = 0;
     for (var j = 0; j < blockers.length; j++) blocked += overlapArea(r, blockers[j].r) * blockers[j].w;
-    return over + blocked + out * 120;
+    /* 주인에게서 너무 멀어지지 않게 — 빈 층으로 말풍선이 떠내려가지 않도록 가볍게 당깁니다. */
+    var far = 0;
+    if (owner) {
+      far = Math.abs((r.x + r.w / 2) - owner.x) * 0.55 + Math.abs((r.y + r.h / 2) - owner.y) * 1.1;
+    }
+    return over + blocked + out * 120 + far;
   }
 
   /* 이름표가 이웃 캐릭터 얼굴·다른 이름표에 가리지 않도록 좌우로 조금 비켜 놓습니다.
@@ -2815,6 +2887,24 @@
     return placedNames;
   }
 
+  /* 좁은 무대에서는 말풍선을 한꺼번에 다 띄우지 않고 우선순위 3~4개만 보여 줍니다.
+     (대표님 자리 > 새 보고 > 이동 중 > 그 외) — 겹침이 크게 줄고, 순서는 무드가 바뀔 때 돌아갑니다. */
+  function bubbleBudget(sw) {
+    if (!sw) return 0;
+    if (sw < 460) return 3;
+    if (sw < 620) return 4;
+    return 0;
+  }
+
+
+  function bubbleRank(w) {
+    var s = 0;
+    if (w.cfg && w.cfg.id === 'boss') s += 8;
+    if (w.showLatest) s += 4;
+    if (w.target) s += 2;
+    return s;
+  }
+
   function layoutBubbles() {
     if (!el.mapStage) return;
     var sw = WALK.w || el.mapStage.clientWidth;
@@ -2824,6 +2914,15 @@
     var placed = [];
     var blockers = [];
     var order = WALKERS.slice().sort(function (a, b) { return b.y - a.y; });
+
+    var budget = bubbleBudget(sw);
+    var allowed = null;
+    if (budget && WALKERS.length > budget) {
+      allowed = {};
+      WALKERS.slice().sort(function (a, b) { return bubbleRank(b) - bubbleRank(a); })
+        .slice(0, budget)
+        .forEach(function (w) { allowed[w.id] = true; });
+    }
     var stageRect = el.mapStage.getBoundingClientRect();
     var nameRects = declutterNames(sw, sh, order, stageRect);
 
@@ -2849,9 +2948,15 @@
       blockers.push({ r: { x: tr.x - stageRect.x, y: tr.y - stageRect.y, w: tr.width, h: tr.height }, w: 0.6 });
     });
 
+    /* v49 — 승강기 코어(왼쪽 기둥)와 건물 위쪽 하늘에는 말풍선을 두지 않습니다. */
+    blockers.push({ r: { x: 0, y: 0, w: sw * 0.128, h: sh }, w: 0.5 });
+    blockers.push({ r: { x: 0, y: 0, w: sw, h: sh * 0.072 }, w: 0.4 });
+
     order.forEach(function (w) {
       var bub = w.bubble;
       if (!bub || !w.figBox) return;
+      if (allowed && !allowed[w.id]) { bub.style.display = 'none'; return; }
+      if (bub.style.display === 'none') bub.style.display = '';
       var bw = bub.offsetWidth;
       var bh = bub.offsetHeight;
       if (!bw || !bh) return;
@@ -2866,7 +2971,7 @@
       var best = null;
       for (var i = 0; i < pref.length; i++) {
         var r = bubRect(pref[i], cx, cy, box.x, box.y, box.w, box.h, bw, bh);
-        var score = bubScore(r, placed, blockers, sw, sh) + i * 40;
+        var score = bubScore(r, placed, blockers, sw, sh, { x: cx, y: cy }) + i * 40;
         if (!best || score < best.score) best = { pos: pref[i], r: r, score: score };
         if (score < 40) break;
       }
@@ -2875,7 +2980,7 @@
       var cur = bub.dataset.pos;
       if (cur && cur !== best.pos) {
         var cr = bubRect(cur, cx, cy, box.x, box.y, box.w, box.h, bw, bh);
-        var cs = bubScore(cr, placed, blockers, sw, sh) + Math.max(0, pref.indexOf(cur)) * 40;
+        var cs = bubScore(cr, placed, blockers, sw, sh, { x: cx, y: cy }) + Math.max(0, pref.indexOf(cur)) * 40;
         if (cs <= best.score + 200) best = { pos: cur, r: cr, score: cs };
       }
 
@@ -2897,6 +3002,18 @@
     if (!WALK.w || !WALK.h) {
       if (!measureStage()) { WALK.raf = requestAnimationFrame(walkFrame); return; }
       WALKERS.forEach(moveFig);
+    }
+
+    /* 창 폭·2단 전환으로 무대 폭이 바뀌면 0.5초마다 다시 재서 이름표 크기를 맞춥니다. */
+    if (now - (WALK.measureAt || 0) > 500) {
+      WALK.measureAt = now;
+      if (el.mapStage && el.mapStage.clientWidth && el.mapStage.clientWidth !== WALK.w) {
+        measureStage();
+        WALKERS.forEach(moveFig);
+        WALKERS.forEach(paintBubble);
+        layoutBubbles();
+        updateMap(false);
+      }
     }
 
     for (var i = 0; i < WALKERS.length; i++) stepWalker(WALKERS[i], dt, now);
@@ -2950,6 +3067,7 @@
     MAP_CAST.forEach(function (c) {
       var p = PEOPLE[c.id];
       var st = MAP_NODES[c.station] || { x: 50, y: 50 };
+      var isBoss = c.id === 'boss';
       var w = {
         id: c.id, cfg: c, node: c.station,
         x: st.x, y: st.y,
@@ -2963,7 +3081,7 @@
       fig.className = 'map-fig fig-' + c.id;
       fig.dataset.person = c.id;
       fig.dataset.dir = 'r';
-      fig.setAttribute('aria-label', pname(p) + ' 최근 보고 보기');
+      fig.setAttribute('aria-label', pname(p) + (isBoss ? ' · 총괄 의사결정, 최상층 대표실 — 자세히 보기' : ' 최근 보고 보기'));
 
       var bub = document.createElement('span');
       bub.className = 'map-bubble';
@@ -2980,15 +3098,24 @@
       body.className = 'map-fig-body is-idle';
       var av = document.createElement('span');
       av.className = 'map-avatar ' + p.cls;
-      paintAvatar(av, c.id);
+      paintAvatar(av, c.id, true);
+      if (isBoss) {
+        /* 대표님 자리 — 금테 위에 왕관 배지를 얹습니다 */
+        var crown = document.createElement('span');
+        crown.className = 'boss-crown';
+        crown.textContent = '👑';
+        crown.setAttribute('aria-hidden', 'true');
+        av.appendChild(crown);
+      }
       var nm = document.createElement('span');
       nm.className = 'map-name';
       var nmName = document.createElement('b');
       nmName.textContent = p.name;
       nm.appendChild(nmName);
-      if (p.title) {
+      var nmTitleText = isBoss ? '대표' : p.title;
+      if (nmTitleText) {
         var nmTitle = document.createElement('i');
-        nmTitle.textContent = p.title;
+        nmTitle.textContent = nmTitleText;
         nm.appendChild(nmTitle);
       }
       body.appendChild(av);
@@ -3012,6 +3139,35 @@
   var mapSig = '';
   var mapCards = [];
 
+  /* 층별 근무 인원 — 지금 각 층에 캐릭터가 몇 명 있는지 (층 핫스팟 오른쪽 위 표시) */
+  function floorCounts() {
+    var counts = {};
+    WALKERS.forEach(function (w) {
+      var room = (MAP_NODES[w.node] || {}).room;
+      if (room) counts[room] = (counts[room] || 0) + 1;
+    });
+    return counts;
+  }
+
+  function updateFloorLive(counts) {
+    var list = document.querySelectorAll('[data-floor-live]');
+    var sw = WALK.w || (el.mapStage ? el.mapStage.clientWidth : 0);
+    var tight = !!(sw && sw < 540);
+    [].forEach.call(list, function (tag) {
+      var room = tag.getAttribute('data-floor-live');
+      var n = counts[room] || 0;
+      var txt;
+      if (room === 'boss') txt = tight ? '대표님' : '대표님 근무';
+      else txt = n ? n + (tight ? '명' : '명 근무') : '비어 있음';
+      if (tag.textContent !== txt) tag.textContent = txt;
+      tag.classList.toggle('on', n > 0);
+    });
+  }
+
+  function apvWaitCount() {
+    try { return apvPendingList().length; } catch (e) { return 0; }
+  }
+
   function updateMap(force) {
     if (!el.mapFigs) return;
     var connected = !!SB.connected;
@@ -3022,6 +3178,11 @@
       el.mapSyncChip.classList.toggle('chip-soft', !connected);
     }
     if (el.mapLiveDot) el.mapLiveDot.classList.toggle('off', !connected);
+
+    var counts = floorCounts();
+    updateFloorLive(counts);
+
+    var apvN = apvWaitCount();
 
     var rows = MAP_CAST.map(function (c) {
       var last = latestBy(c.id);
@@ -3036,6 +3197,15 @@
         paintBubble(w);
       }
 
+      if (c.id === 'boss') {
+        /* 대표님 카드는 '최근 보고' 대신 역할과 결재 대기 건수를 늘 보여 줍니다. */
+        return {
+          c: c, p: PEOPLE[c.id], last: last,
+          place: '👑 최상층 · 대표실',
+          status: '총괄 의사결정 · ' + (apvN ? '결재 ' + apvN + '건 대기' : '결재 대기 없음')
+        };
+      }
+
       return {
         c: c,
         p: PEOPLE[c.id],
@@ -3047,7 +3217,7 @@
 
     if (!el.mapStatus) return;
 
-    var sig = (connected ? '1' : '0') + '|' + rows.map(function (r) {
+    var sig = (connected ? '1' : '0') + '|' + apvN + '|' + rows.map(function (r) {
       return r.c.id + '·' + r.place + '·' + r.status;
     }).join('|');
     if (!force && sig === mapSig) return;
@@ -3057,15 +3227,16 @@
     if (mapCards.length !== rows.length) {
       el.mapStatus.innerHTML = '';
       mapCards = rows.map(function (row) {
+        var isBoss = row.c.id === 'boss';
         var card = document.createElement('button');
         card.type = 'button';
-        card.className = 'map-stat';
-        card.setAttribute('aria-label', pname(row.p) + ' 빠른 시트 열기');
+        card.className = 'map-stat' + (isBoss ? ' is-boss' : '');
+        card.setAttribute('aria-label', pname(row.p) + (isBoss ? ' · 대표실 상세 보기' : ' 빠른 시트 열기'));
         card.addEventListener('click', function () { openSheet(row.c.id); });
 
         var av = document.createElement('span');
         av.className = 'map-avatar sm ' + row.p.cls;
-        paintAvatar(av, row.c.id);
+        paintAvatar(av, row.c.id, true);
 
         var txt = document.createElement('span');
         txt.className = 'map-stat-txt';
@@ -3073,7 +3244,13 @@
         var top = document.createElement('span');
         top.className = 'map-stat-top';
         var nm = document.createElement('b');
-        nm.textContent = pname(row.p);
+        nm.textContent = isBoss ? '쭈대표' : pname(row.p);
+        if (isBoss) {
+          var badge = document.createElement('em');
+          badge.className = 'map-stat-boss';
+          badge.textContent = '👑 대표';
+          nm.appendChild(badge);
+        }
         var pl = document.createElement('i');
         top.appendChild(nm);
         top.appendChild(pl);
@@ -3105,14 +3282,29 @@
     var last = latestBy(id);
     var w = walkerOf(id);
     var here = w && MAP_NODES[w.node] ? ROOM_LABEL[MAP_NODES[w.node].room] : '';
+    var isBoss = id === 'boss';
 
     el.sheetAvatar.className = 'map-avatar sheet-avatar ' + p.cls;
-    paintAvatar(el.sheetAvatar, id);
+    paintAvatar(el.sheetAvatar, id, true);
     el.sheetName.textContent = pname(p);
-    el.sheetMeta.textContent = p.device + ' · ' + (here || (last && ROOM_LABEL[last.room] ? ROOM_LABEL[last.room] : c.place));
-    el.sheetBody.textContent = last
-      ? clipText(last.body, 220)
-      : '아직 올린 보고가 없습니다. 회의실에서 ' + pname(p) + '에게 지시하면 최근 보고가 여기에 뜹니다.';
+
+    if (isBoss) {
+      /* 대표님 — 역할과 상태(결재 대기)를 맨 위에 또렷하게 */
+      var apvN = apvWaitCount();
+      el.sheetMeta.textContent = '최상층 대표실 · 총괄 의사결정';
+      el.sheetRole.hidden = false;
+      el.sheetRole.textContent = '👑 대표' + (apvN ? ' · 결재 ' + apvN + '건 대기' : ' · 결재 대기 없음');
+      el.sheetBody.textContent = last
+        ? clipText(last.body, 220)
+        : '최상층 대표실에서 전사 의사결정을 총괄합니다. 결재함에서 [승인]·[보류]·[반려] 한 번이면 지시가 담당 비서에게 내려갑니다.';
+    } else {
+      el.sheetMeta.textContent = p.device + ' · ' + (here || (last && ROOM_LABEL[last.room] ? ROOM_LABEL[last.room] : c.place));
+      el.sheetRole.hidden = true;
+      el.sheetBody.textContent = last
+        ? clipText(last.body, 220)
+        : '아직 올린 보고가 없습니다. 회의실에서 ' + pname(p) + '에게 지시하면 최근 보고가 여기에 뜹니다.';
+    }
+
     el.sheetTime.textContent = last ? timeLabel(last.created_at) + ' · ' + (ROOM_LABEL[last.room] || '') : '';
 
     el.sheetRooms.querySelectorAll('[data-map-room]').forEach(function (b) {
@@ -3710,7 +3902,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v48';
+  var APP_VERSION = 'v49';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -4955,6 +5147,7 @@
     el.sheetAvatar = document.getElementById('sheetAvatar');
     el.sheetName = document.getElementById('sheetName');
     el.sheetMeta = document.getElementById('sheetMeta');
+    el.sheetRole = document.getElementById('sheetRole');
     el.sheetBody = document.getElementById('sheetBody');
     el.sheetTime = document.getElementById('sheetTime');
     el.sheetRooms = document.getElementById('sheetRooms');
@@ -5106,12 +5299,22 @@
     });
 
     document.querySelectorAll('.map-zone').forEach(function (b) {
-      b.addEventListener('click', function () { goRoom(b.dataset.mapRoom); });
+      b.addEventListener('click', function () {
+        if (b.dataset.mapRoom) { goRoom(b.dataset.mapRoom); return; }
+        if (b.dataset.mapView) { setView(b.dataset.mapView); }
+      });
     });
 
     if (el.sheetRooms) {
       el.sheetRooms.querySelectorAll('[data-map-room]').forEach(function (b) {
         b.addEventListener('click', function () { goRoom(b.dataset.mapRoom); });
+      });
+      el.sheetRooms.querySelectorAll('[data-map-view]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var v = b.dataset.mapView;
+          closeSheet();
+          setView(v);
+        });
       });
     }
     if (el.mapSheet) {
