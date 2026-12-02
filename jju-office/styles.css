@@ -1893,7 +1893,9 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 }
 
 /* 옥상 간판 JNT INTERNATIONAL — 이미지의 검은 판(가로 31.2~68.4% · 세로 5.2~19.2%) 위에
-   HTML 글자로 얹어 어느 해상도에서도 선명하게 유지합니다. */
+   HTML 글자로 얹어 어느 해상도에서도 선명하게 유지합니다.
+   v54 — 글자가 판 좌우 끝까지 차던 것을 줄여(0.0282→0.0248 · 자간 .14→.11em)
+   판 폭의 약 80%로 넣고 좌우 각 9~10% 여백을 둡니다. */
 .bld-sign {
   position: absolute;
   left: 31.2%;
@@ -1903,13 +1905,13 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: .3em;
-  padding-left: .1em;
+  gap: .26em;
+  padding: 0 .04em;
   color: #EFD6A1;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: calc(var(--sw) * 0.0282);
+  font-size: calc(var(--sw) * 0.0248);
   font-weight: 800;
-  letter-spacing: .07em;
+  letter-spacing: .05em;
   line-height: 1;
   white-space: nowrap;
   text-shadow: 0 1px 0 rgba(0, 0, 0, .55), 0 0 14px rgba(255, 196, 110, .42);
@@ -1921,7 +1923,7 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 .bld-sign b {
   font-weight: 900;
   font-size: 1.18em;
-  letter-spacing: .09em;
+  letter-spacing: .07em;
   color: #FBEDCF;
 }
 
@@ -1929,7 +1931,7 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
   font-style: normal;
   font-weight: 700;
   font-size: .94em;
-  letter-spacing: .14em;
+  letter-spacing: .11em;
   color: #E3C489;
 }
 
