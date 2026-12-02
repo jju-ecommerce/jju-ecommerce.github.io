@@ -190,6 +190,24 @@
     return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
   }
 
+  /* v55 — 사진 여러 장 저장 규칙
+     1장: 지금까지처럼 공개 URL 문자열 · 2장 이상: JSON 배열 문자열(예 '["https://…","https://…"]')
+     기기에만 있는 사진(data:)이 섞였는지도 같은 규칙으로 판단합니다. */
+  function isLocalImage(value) {
+    var v = typeof value === 'string' ? value : '';
+    if (!v) return false;
+    if (/^data:/i.test(v)) return true;
+    if (v.charAt(0) === '[') {
+      try {
+        var a = JSON.parse(v);
+        if (Array.isArray(a)) {
+          return a.some(function (u) { return /^data:/i.test(String(u || '')); });
+        }
+      } catch (e) { /* 배열 문자열이 아니면 아래에서 단일 주소로 봅니다 */ }
+    }
+    return false;
+  }
+
   function todayStamp() {
     var d = new Date();
     return new Date(d.getTime());
@@ -246,7 +264,7 @@
     var seen = 0;
     for (var i = msgs.length - 1; i >= 0; i--) {
       var m = msgs[i];
-      var isLocalPhoto = m && typeof m.image_url === 'string' && m.image_url.indexOf('data:') === 0;
+      var isLocalPhoto = m && isLocalImage(m.image_url);
       if (!isLocalPhoto) { out.unshift(m); continue; }
       seen += 1;
       if (seen <= keep) { out.unshift(m); continue; }
@@ -279,7 +297,7 @@
       state.theme = s.theme === 'dark' ? 'dark' : 'light';
       state.room = ROOMS[s.room] ? s.room : 'grand';
       state.messages = Array.isArray(s.messages) ? s.messages : [];
-      state.tasks = (Array.isArray(s.tasks) ? s.tasks : []).map(function (t) {
+      state.tasks = (Array.isArray(s.tasks) ? s.tasks : []).filter(function (t) { return !isYtRow(t); }).map(function (t) {
         return {
           id: (t && t.id) || uid(),
           title: String((t && t.title) || ''),
@@ -486,6 +504,10 @@
     if (name === 'deliverables') {
       renderDeliverables();
       if (!DL.pulled) { DL.pulled = true; pullDeliverables(); }
+    }
+    if (name === 'youtube') {
+      renderYt();
+      if (SB.connected) pullYtSnapshot().catch(function () {});
     }
     if (name === 'approval') {
       renderApprovals();
@@ -1045,8 +1067,8 @@
 
   function sendMessage() {
     var text = (el.chatInput.value || '').trim();
-    var photo = PHOTO.pending;
-    if (!text && !photo) return;
+    var photos = PHOTO.pending.slice();        /* v55 — 최대 6장까지 쌓입니다 */
+    if (!text && !photos.length) return;
     if (PHOTO.busy) { toast('사진을 준비하고 있어요 · 잠깐만 기다려 주세요'); return; }
 
     var msg = {
@@ -1057,11 +1079,15 @@
       body: text,
       created_at: new Date().toISOString()
     };
-    if (photo) {
-      /* 보내기 전에는 기기 저장용 data URL로 바로 보여 주고, 서버에 올라가면 공개 주소로 바꿉니다. */
-      msg.image_url = photo.dataUrl;
-      msg.image_size = photo.w + '×' + photo.h;
-      msg.image_from = photo.from;
+    if (photos.length) {
+      /* 보내기 전에는 기기 저장용 data URL로 바로 보여 주고, 서버에 올라가면 공개 주소로 바꿉니다.
+         v55 — 1장은 지금까지처럼 문자열, 2장 이상은 JSON 배열 문자열로 image_url 한 칸에 담습니다. */
+      msg.image_url = photos.length === 1
+        ? photos[0].dataUrl
+        : JSON.stringify(photos.map(function (p) { return p.dataUrl; }));
+      msg.image_size = photos.map(function (p) { return p.w + '×' + p.h; }).join(' · ');
+      msg.image_from = photos[0].from;
+      msg.image_count = photos.length;
     }
     addMessage(msg);
     el.chatInput.value = '';
@@ -1074,13 +1100,14 @@
     pullReads(msg.room, true).catch(function () {});
 
     if (!SB.connected || !state.supabase.url || !state.supabase.key) {
-      toast(photo
-        ? '사진과 글을 이 기기에 저장했어요 · AI 서버를 연결하면 4인방에 전달됩니다'
-        : '기기에 저장했어요 · AI 서버를 연결하면 4인방에 전달됩니다', photo ? 3600 : 2600);
+      toast(photos.length
+        ? (photos.length > 1 ? '사진 ' + photos.length + '장과 글을 이 기기에 저장했어요 · AI 서버를 연결하면 4인방에 전달됩니다'
+                            : '사진과 글을 이 기기에 저장했어요 · AI 서버를 연결하면 4인방에 전달됩니다')
+        : '기기에 저장했어요 · AI 서버를 연결하면 4인방에 전달됩니다', photos.length ? 3600 : 2600);
       return;
     }
 
-    if (!photo) {
+    if (!photos.length) {
       insertMessage(msg, false).then(function (res) {
         /* v48: 작성자(대표님) 읽음 행도 함께 upsert — 다른 기기의 배지에서 작성자가 빠집니다 */
         markAuthorRead(msg.room, msg.author, serverStamp(res, msg));
@@ -1091,11 +1118,19 @@
       return;
     }
 
-    uploadPhoto(photo).then(function (url) {
-      msg.image_url = url;              /* 기기 저장은 공개 주소로(용량 절약) */
+    /* v55 — 고른 사진을 모두(Promise.all) 올린 뒤 한 건으로 보냅니다.
+       일부만 실패하면 올라간 것만 담아 보내고, 전부 실패하면 글만 보냅니다(사진은 이 기기에 남습니다). */
+    uploadPhotos(photos).then(function (urls) {
+      var keep = urls.filter(function (u) { return !!u; });
+      if (!keep.length) throw new Error('photo-upload-failed');
+      msg.image_url = keep.length === 1 ? keep[0] : JSON.stringify(keep);
+      msg.image_count = keep.length;
       if (PHOTO.remote.indexOf(msg.id) === -1) PHOTO.remote.push(msg.id);
       save();
       if (msg.room === state.room) renderChat();
+      if (keep.length < photos.length) {
+        toast('사진 ' + photos.length + '장 중 ' + keep.length + '장만 올라갔어요 · 나머지는 이 기기에만 있어요', 4200);
+      }
       return insertMessage(msg, true);
     }).then(function (res) {
       markAuthorRead(msg.room, msg.author, serverStamp(res, msg));
@@ -1111,18 +1146,22 @@
     });
   }
 
-  /* ---------------- 📷 사진 · 카메라 (v38) ---------------- */
-  /* 갤러리(#photoInput)와 즉시 촬영(#cameraInput capture=environment)이 같은 길을 씁니다.
+  /* ---------------- 📷 사진 · 카메라 (v38 → v55 여러 장) ---------------- */
+  /* 갤러리(#photoInput, v55부터 multiple)와 즉시 촬영(#cameraInput capture=environment, 1장)이 같은 길을 씁니다.
      ① 고른 파일을 data URL로 읽고 ② Canvas로 긴 변 1280px까지 줄여 JPEG 0.82로 다시 인코딩
-     ③ 전송 전 미리보기(썸네일 + ✕) ④ 보내면 Storage(office-attachments)에 올리고 주소만 메시지에 남깁니다.
+     ③ 전송 전 미리보기(썸네일 여러 장 + 장마다 ✕) ④ 보내면 Storage(office-attachments)에 올리고 주소만 메시지에 남깁니다.
+     v55 — 최대 6장. image_url 한 칸에 1장은 문자열, 2장 이상은 JSON 배열 문자열로 담습니다(스키마 변경 없음).
      DB의 image_url 컬럼이나 Storage 버킷이 아직 없어도 글이 실패하지 않게, 실패하면 글로만 보냅니다. */
+
+  var PHOTO_MAX = 6;                 /* v55 — 한 번에 첨부할 수 있는 사진 수 */
 
   var PHOTO = {
     max: 1280,                       /* 긴 변 최대 px */
     quality: 0.82,                   /* JPEG 압축 품질 */
     maxInput: 15 * 1024 * 1024,      /* 원본 파일 상한 15MB */
     bucket: 'office-attachments',
-    pending: null,                   /* { dataUrl, name, from, w, h, bytes, resized } */
+    maxCount: PHOTO_MAX,
+    pending: [],                     /* v55 — { dataUrl, name, from, w, h, bytes, resized } 배열(최대 6장) */
     column: null,                    /* image_url 컬럼: null 모름 · true 있음 · false 없음 */
     bucketOk: null,                  /* Storage 버킷: null 모름 · true/false */
     remote: [],                      /* 서버 주소로 바뀐 메시지 id (기기 저장 배지 판단) */
@@ -1192,21 +1231,18 @@
     } catch (e) { return null; }
   }
 
-  function pickPhoto(file, from) {
-    if (!file) return;
+  /* 파일 1장 → 대기 사진 1건(읽기 + 축소). 실패는 그대로 던져 호출부가 세어 둡니다. */
+  function preparePhoto(file, from) {
     var name = String(file.name || '') || (from === 'camera' ? '카메라 촬영' : '사진');
     var type = String(file.type || '');
-    if (type && type.indexOf('image/') !== 0) { toast('사진 파일만 첨부할 수 있어요'); return; }
-    if (file.size && file.size > PHOTO.maxInput) { toast('사진이 너무 커요 · 15MB 이하로 골라 주세요', 3200); return; }
-
-    PHOTO.busy = true;
-    setPhotoBusy(true);
-    readImageFile(file).then(function (dataUrl) {
+    if (type && type.indexOf('image/') !== 0) return Promise.reject(new Error('not-image'));
+    if (file.size && file.size > PHOTO.maxInput) return Promise.reject(new Error('too-big'));
+    return readImageFile(file).then(function (dataUrl) {
       if (!dataUrl) throw new Error('empty');
       return loadPhotoImage(dataUrl).then(function (img) {
         var out = canvasJpeg(img, PHOTO.max, PHOTO.quality);
         var finalUrl = (out && out.dataUrl) ? out.dataUrl : dataUrl;
-        PHOTO.pending = {
+        return {
           dataUrl: finalUrl,
           name: name,
           from: from === 'camera' ? 'camera' : (from === 'clipboard' ? 'clipboard' : 'gallery'),
@@ -1216,17 +1252,75 @@
           resized: !!(out && out.dataUrl)
         };
       });
-    }).then(function () {
+    });
+  }
+
+  function resetPhotoInputs() {
+    try { if (el.photoInput) el.photoInput.value = ''; } catch (e) { /* ignore */ }
+    try { if (el.cameraInput) el.cameraInput.value = ''; } catch (e) { /* ignore */ }
+  }
+
+  /* 고른 파일 여러 장 → 대기 목록. 넘치면 6장까지만 담고 알려 줍니다. */
+  function pickPhotos(files, from) {
+    var list = [];
+    for (var i = 0; i < (files ? files.length : 0); i++) if (files[i]) list.push(files[i]);
+    if (!list.length) { resetPhotoInputs(); return; }
+
+    var room = PHOTO_MAX - PHOTO.pending.length;
+    if (room <= 0) {
+      resetPhotoInputs();
+      toast('사진은 최대 ' + PHOTO_MAX + '장까지 첨부할 수 있어요 · 한 장을 빼고 다시 골라 주세요', 3400);
+      return;
+    }
+    var dropped = 0;
+    if (list.length > room) {
+      dropped = list.length - room;
+      list = list.slice(0, room);
+    }
+
+    PHOTO.busy = true;
+    setPhotoBusy(true);
+    resetPhotoInputs();
+    var added = 0, failed = 0, lastErr = null;
+    var chain = Promise.resolve();
+    list.forEach(function (file) {
+      chain = chain.then(function () {
+        return preparePhoto(file, from).then(function (item) {
+          if (PHOTO.pending.length >= PHOTO_MAX) { failed += 1; return; }
+          PHOTO.pending.push(item);
+          added += 1;
+        }, function (err) {
+          failed += 1;
+          lastErr = err;
+        });
+      });
+    });
+
+    chain.then(function () {
       PHOTO.busy = false;
       setPhotoBusy(false);
       renderPhotoStrip();
-      var kb = Math.max(1, Math.round(PHOTO.pending.bytes / 1024));
-      toast('사진 준비됐어요 · ' + PHOTO.pending.w + '×' + PHOTO.pending.h + ' · ' + kb + 'KB · 보내기를 누르면 전송됩니다', 2600);
-    }).catch(function () {
-      PHOTO.busy = false;
-      setPhotoBusy(false);
-      toast('사진을 읽지 못했어요 · 다른 사진으로 다시 시도해 주세요', 3200);
+      if (!added) {
+        var why = lastErr && lastErr.message === 'too-big'
+          ? '사진이 너무 커요 · 15MB 이하로 골라 주세요'
+          : (lastErr && lastErr.message === 'not-image' ? '사진 파일만 첨부할 수 있어요' : '사진을 읽지 못했어요 · 다른 사진으로 다시 시도해 주세요');
+        toast(why, 3400);
+        return;
+      }
+      var bits = [];
+      var totalKb = Math.max(1, Math.round(PHOTO.pending.reduce(function (n, p) { return n + p.bytes; }, 0) / 1024));
+      bits.push((PHOTO.pending.length > 1 ? '사진 ' + PHOTO.pending.length + '장' : '사진 1장') + ' 준비됐어요' + (PHOTO.pending.length > 1 ? ' · 총 ' + totalKb + 'KB' : ''));
+      if (failed) bits.push(failed + '장은 담지 못했어요');
+      if (dropped) bits.push('최대 ' + PHOTO_MAX + '장까지만 담았어요');
+      bits.push('보내기를 누르면 전송됩니다');
+      toast(bits.join(' · '), 3000);
     });
+  }
+
+  /* 카메라 촬영은 지금처럼 1장 — 같은 길로 담습니다. */
+  function pickPhoto(file, from) {
+    if (!file) return;
+    pickPhotos([file], from);
   }
 
   /* ---------------- 📋 클립보드 붙여넣기 (v40) ----------------
@@ -1260,15 +1354,18 @@
     if (!found.length) return false;         /* 이미지가 없으면 기본 붙여넣기(글자)에 맡깁니다 */
     if (ev.preventDefault) ev.preventDefault();
     if (PHOTO.busy) { toast('사진을 준비하고 있어요 · 잠깐만 기다려 주세요'); return true; }
-    var first = found[0].file;
-    /* 클립보드 이미지는 파일 이름이 없는 경우가 많아 알아보기 쉬운 이름을 붙여 줍니다. */
-    if (!first.name) {
-      try {
-        var ext = (found[0].type || 'image/png').split('/')[1] || 'png';
-        first = new File([first], '붙여넣은-사진-' + Date.now() + '.' + ext, { type: found[0].type || first.type || 'image/png' });
-      } catch (e) { /* File 생성자를 못 쓰는 브라우저는 원본 그대로 */ }
-    }
-    pickPhoto(first, 'clipboard');
+    /* v55 — 붙여넣은 이미지도 여러 장이면 그만큼 담습니다. */
+    var files = found.map(function (f, i) {
+      var file = f.file;
+      if (!file.name) {
+        try {
+          var ext = (f.type || 'image/png').split('/')[1] || 'png';
+          file = new File([file], '붙여넣은-사진-' + (Date.now() + i) + '.' + ext, { type: f.type || file.type || 'image/png' });
+        } catch (e) { /* File 생성자를 못 쓰는 브라우저는 원본 그대로 */ }
+      }
+      return file;
+    });
+    pickPhotos(files, 'clipboard');
     return true;
   }
 
@@ -1281,32 +1378,70 @@
     if (el.photoStrip) el.photoStrip.classList.toggle('is-loading', !!on);
   }
 
+  /* v55 — 고른 사진들을 가로 썸네일 줄로 보여 주고, 장마다 ✕ 삭제 단추를 붙입니다. */
   function renderPhotoStrip() {
-    var p = PHOTO.pending;
+    var list = PHOTO.pending;
     if (!el.photoStrip) return;
-    if (!p) {
+    if (!list.length) {
       el.photoStrip.hidden = true;
-      if (el.photoThumb) el.photoThumb.removeAttribute('src');
+      if (el.photoThumbs) el.photoThumbs.innerHTML = '';
+      if (el.photoCount) el.photoCount.textContent = '';
+      if (el.photoMeta) el.photoMeta.textContent = '';
       setPhotoDbNote();
       return;
     }
     el.photoStrip.hidden = false;
-    if (el.photoThumb) {
-      el.photoThumb.src = p.dataUrl;
-      el.photoThumb.alt = '첨부 사진 미리보기';
+    if (el.photoCount) el.photoCount.textContent = list.length + ' / ' + PHOTO_MAX;
+    if (el.photoThumbs) {
+      el.photoThumbs.innerHTML = '';
+      list.forEach(function (p, i) {
+        var cell = document.createElement('div');
+        cell.className = 'photo-cell';
+        var img = document.createElement('img');
+        img.className = 'photo-thumb';
+        img.src = p.dataUrl;
+        img.alt = '첨부 사진 ' + (i + 1);
+        img.decoding = 'async';
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'photo-cell-del';
+        del.setAttribute('data-photo-index', String(i));
+        del.setAttribute('aria-label', '첨부 사진 ' + (i + 1) + ' 삭제');
+        del.setAttribute('title', '이 사진 빼기');
+        del.textContent = '✕';
+        cell.appendChild(img);
+        cell.appendChild(del);
+        el.photoThumbs.appendChild(cell);
+      });
     }
     if (el.photoMeta) {
-      var kb = Math.max(1, Math.round(p.bytes / 1024));
-      el.photoMeta.textContent = (p.from === 'camera' ? '📷 촬영' : (p.from === 'clipboard' ? '📋 붙여넣기' : '🖼️ 갤러리')) + ' · ' + p.w + '×' + p.h + ' · ' + kb + 'KB';
+      var totalKb = Math.max(1, Math.round(list.reduce(function (n, p) { return n + p.bytes; }, 0) / 1024));
+      var srcs = {};
+      list.forEach(function (p) { srcs[p.from] = (srcs[p.from] || 0) + 1; });
+      var srcBits = [];
+      if (srcs.gallery) srcBits.push('🖼️ ' + srcs.gallery);
+      if (srcs.camera) srcBits.push('📷 ' + srcs.camera);
+      if (srcs.clipboard) srcBits.push('📋 ' + srcs.clipboard);
+      el.photoMeta.textContent = list.length + '장' + (srcBits.length ? ' · ' + srcBits.join(' ') : '') + ' · 총 ' + totalKb + 'KB';
     }
     setPhotoDbNote();
   }
 
+  /* 썸네일의 ✕ — 그 자리만 뺀다(나머지는 그대로 둔다). */
+  function removePhotoAt(i) {
+    var idx = Number(i);
+    if (!isFinite(idx) || idx < 0 || idx >= PHOTO.pending.length) return;
+    PHOTO.pending.splice(idx, 1);
+    renderPhotoStrip();
+    toast(PHOTO.pending.length
+      ? '사진 ' + (idx + 1) + '번을 뺐어요 · ' + PHOTO.pending.length + '장 남았습니다'
+      : '첨부 사진을 모두 뺐어요', 1800);
+  }
+
   function clearPhoto() {
-    PHOTO.pending = null;
+    PHOTO.pending = [];
     PHOTO.busy = false;
-    try { if (el.photoInput) el.photoInput.value = ''; } catch (e) { /* ignore */ }
-    try { if (el.cameraInput) el.cameraInput.value = ''; } catch (e) { /* ignore */ }
+    resetPhotoInputs();
     setPhotoBusy(false);
     renderPhotoStrip();
   }
@@ -1349,35 +1484,83 @@
     return 'jju-office-' + isoDate(d).replace(/-/g, '') + '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + '.jpg';
   }
 
-  function openPhoto(m) {
-    var url = typeof m === 'string' ? m : (m && m.image_url);
-    if (!url) return;
-    PHOTO.opened = {
-      url: url,
-      remote: /^https?:/i.test(url),
-      meta: (m && m.image_size) || '',
-      when: (m && m.created_at) || ''
-    };
+  /* v55 — image_url 한 칸에서 사진 주소 목록을 꺼냅니다.
+     1장이면 [url] 그대로, 2장 이상이면 JSON 배열 문자열을 풀어 씁니다. 깨진 값이면 빈 배열. */
+  function photoUrls(m) {
+    var v = m && typeof m === 'object' ? m.image_url : m;
+    if (!v || typeof v !== 'string') return [];
+    if (v.charAt(0) === '[') {
+      try {
+        var a = JSON.parse(v);
+        if (Array.isArray(a)) {
+          return a.map(function (u) { return String(u || ''); }).filter(function (u) { return !!u; }).slice(0, PHOTO_MAX);
+        }
+      } catch (e) { /* 배열 문자열이 아니면 한 장으로 봅니다 */ }
+    }
+    return [v];
+  }
+
+  /* 라이트박스 한 장 그리기(좌우로 넘길 때마다 다시 호출). */
+  function paintPhoto() {
+    var op = PHOTO.opened;
+    if (!op || !op.urls.length) return;
+    if (op.index < 0) op.index = op.urls.length - 1;
+    if (op.index >= op.urls.length) op.index = 0;
+    var url = op.urls[op.index];
+    op.url = url;
+    op.remote = /^https?:/i.test(url);
     if (el.photoBig) {
       el.photoBig.src = url;
-      el.photoBig.alt = '첨부 사진 크게 보기';
+      el.photoBig.alt = op.urls.length > 1
+        ? '첨부 사진 ' + (op.index + 1) + ' / ' + op.urls.length
+        : '첨부 사진 크게 보기';
     }
     if (el.photoMetaLine) {
-      var bits = [];
-      if (PHOTO.opened.remote) {
-        bits.push('서버 저장');
-      } else {
-        bits.push('이 기기 저장');
-      }
-      if (PHOTO.opened.meta) bits.push(PHOTO.opened.meta);
-      if (PHOTO.opened.when) bits.push(timeLabel(PHOTO.opened.when));
+      var bits = [op.remote ? '서버 저장' : '이 기기 저장'];
+      var meta = op.metas[op.index] || (op.urls.length === 1 ? op.meta : '');
+      if (meta) bits.push(meta);
+      if (op.when) bits.push(timeLabel(op.when));
       el.photoMetaLine.textContent = bits.join(' · ');
     }
+    if (el.photoIndex) {
+      el.photoIndex.hidden = op.urls.length < 2;
+      el.photoIndex.textContent = (op.index + 1) + ' / ' + op.urls.length;
+    }
+    [el.photoPrev, el.photoNext].forEach(function (b) { if (b) b.hidden = op.urls.length < 2; });
     if (el.photoDl) {
       el.photoDl.href = url;
       el.photoDl.setAttribute('download', photoFileName());
     }
+  }
+
+  /* 좌우 넘김 — 끝에서 반대편으로 돌아갑니다(2장일 때 한 번만 눌러도 보이게). */
+  function stepPhoto(dir) {
+    var op = PHOTO.opened;
+    if (!op || op.urls.length < 2) return;
+    op.index = (op.index + dir + op.urls.length) % op.urls.length;
+    paintPhoto();
+  }
+
+  function openPhoto(m, index) {
+    var urls = photoUrls(m);
+    if (!urls.length) return;
+    var metas = [];
+    if (m && typeof m === 'object' && m.image_size) {
+      metas = String(m.image_size).split('·').map(function (s) { return s.trim(); });
+    }
+    var start = Number(index);
+    if (!isFinite(start) || start < 0 || start >= urls.length) start = 0;
+    PHOTO.opened = {
+      urls: urls,
+      index: start,
+      url: urls[start],
+      metas: metas,
+      meta: (m && typeof m === 'object' && m.image_size) || '',
+      when: (m && typeof m === 'object' && m.created_at) || ''
+    };
+    paintPhoto();
     if (el.photoModal) el.photoModal.hidden = false;
+    if (el.photoCloseBtn && el.photoCloseBtn.focus) { try { el.photoCloseBtn.focus(); } catch (e) { /* ignore */ } }
   }
 
   function closePhoto() {
@@ -1418,26 +1601,43 @@
     } catch (err) { openInstead(); }
   }
 
+  /* 말풍선 사진 — 1장은 지금까지 그대로, 2장 이상은 2열 격자(v55). */
   function photoNode(m) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'bubble-photo';
-    btn.setAttribute('aria-label', '사진 크게 보기');
-    var img = document.createElement('img');
-    img.src = m.image_url;
-    img.alt = '첨부 사진';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.addEventListener('error', function () { btn.classList.add('is-broken'); });
-    btn.appendChild(img);
-    if (/^data:/i.test(m.image_url) && PHOTO.remote.indexOf(m.id) === -1) {
-      var tag = document.createElement('span');
-      tag.className = 'bubble-photo-tag';
-      tag.textContent = '기기 저장';
-      btn.appendChild(tag);
+    var urls = photoUrls(m);
+    var local = isLocalImage(m.image_url) && PHOTO.remote.indexOf(m.id) === -1;
+
+    function tile(url, i) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bubble-photo';
+      btn.setAttribute('aria-label', urls.length > 1
+        ? '사진 ' + (i + 1) + ' / ' + urls.length + ' 크게 보기'
+        : '사진 크게 보기');
+      var img = document.createElement('img');
+      img.src = url;
+      img.alt = urls.length > 1 ? '첨부 사진 ' + (i + 1) : '첨부 사진';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', function () { btn.classList.add('is-broken'); });
+      btn.appendChild(img);
+      if (local && i === 0) {
+        var tag = document.createElement('span');
+        tag.className = 'bubble-photo-tag';
+        tag.textContent = '기기 저장';
+        btn.appendChild(tag);
+      }
+      btn.addEventListener('click', function () { openPhoto(m, i); });
+      return btn;
     }
-    btn.addEventListener('click', function () { openPhoto(m); });
-    return btn;
+
+    if (urls.length <= 1) return tile(urls[0] || m.image_url, 0);
+
+    var grid = document.createElement('div');
+    grid.className = 'bubble-grid' + (urls.length === 2 ? ' cols-2' : (urls.length % 2 ? ' has-odd' : ''));
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', '첨부 사진 ' + urls.length + '장');
+    urls.forEach(function (url, i) { grid.appendChild(tile(url, i)); });
+    return grid;
   }
 
   function dataUrlToBlob(dataUrl) {
@@ -1491,6 +1691,17 @@
     });
   }
 
+  /* v55 — 여러 장을 한꺼번에 올립니다. 한 장이 실패해도 나머지는 살리고,
+     실패한 자리는 빈 문자열로 돌려 줍니다( 호출부가 올라간 것만 담아 보냅니다 ). */
+  function uploadPhotos(list) {
+    return Promise.all((list || []).map(function (photo) {
+      return uploadPhoto(photo).then(function (url) { return url; }, function (err) {
+        if (err && !err.status) err.detail = 'upload';
+        return '';
+      });
+    }));
+  }
+
   function isColumnMissing(err) {
     if (!err) return false;
     var d = String(err.detail || '') + ' ' + String(err.message || '');
@@ -1507,7 +1718,7 @@
       author_name: msg.author_name,
       body: msg.body || (msg.image_url ? '📷 사진' : '')
     };
-    if (withImage && msg.image_url && !/^data:/i.test(msg.image_url)) row.image_url = msg.image_url;
+    if (withImage && msg.image_url && !isLocalImage(msg.image_url)) row.image_url = msg.image_url;
     return sbInsert('office_messages', row).catch(function (err) {
       if (!row.image_url) throw err;
       if (!(isColumnMissing(err) || err.status === 400)) throw err;
@@ -1819,8 +2030,9 @@
     if (!el.taskOpenList || !el.taskDoneList) return;
 
     var f = state.taskFilter || 'all';
-    /* v48: [결재] 접두어가 붙은 행은 결재함 몫이라 할 일 목록에서는 뺍니다. */
-    var plain = state.tasks.filter(function (t) { return !apvParse(t.title); });
+    /* v48: [결재] 접두어가 붙은 행은 결재함 몫이라 할 일 목록에서 뺍니다.
+       v55: 유튜브 스냅샷(__YT_SNAPSHOT__) 행은 채널 분석 카드 몫이라 마찬가지로 뺍니다. */
+    var plain = state.tasks.filter(function (t) { return !apvParse(t.title) && !isYtRow(t); });
     var openAll = plain.filter(function (t) { return !t.done; });
     var doneAll = plain.filter(function (t) { return t.done; });
     var open = openAll.filter(function (t) { return taskMatchesFilter(t, f); }).sort(byDueThenCreated);
@@ -2008,7 +2220,10 @@
     Object.keys(taskGone).forEach(function (id) {
       if (now - taskGone[id] > 20000) delete taskGone[id];
     });
-    var list = rows.filter(function (r) { return !taskGone[r.id]; }).map(taskFromRow);
+    /* v55 — 유튜브 스냅샷 행은 할 일·결재함·대시보드 어디에도 넣지 않고
+       채널 분석 쪽으로만 넘깁니다(목록·집계 오염 방지). */
+    ytIngest(rows);
+    var list = rows.filter(function (r) { return !taskGone[r.id] && !isYtRow(r); }).map(taskFromRow);
     state.tasks.forEach(function (t) {
       if (!t.unsynced) return;
       var dup = list.some(function (x) { return x.id === t.id; });
@@ -2029,7 +2244,12 @@
   function pullTasks() {
     if (!SB.connected) return Promise.resolve(false);
     var askedAt = Date.now();
-    return sbRequest('/rest/v1/office_tasks?select=id,title,owner,done,due_date,created_at,updated_at&order=created_at.asc&limit=500')
+    var cols = 'id,title,owner,done,due_date,created_at,updated_at';
+    var base = '/rest/v1/office_tasks?select=' + cols + '&order=created_at.asc&limit=500';
+    /* v55 — 유튜브 스냅샷 행은 title 에 JSON 을 담을 수 있어 6초마다 같이 받으면 통신량이 커집니다.
+       서버에서 먼저 걸러 받고, 서버가 이 문법을 모르면(400) 필터 없이 한 번 더 받습니다. */
+    var filtered = base + '&title=not.like.' + encodeURIComponent(YT_MARK + '*');
+    return sbRequest(filtered).catch(function () { return sbRequest(base); })
       .then(function (rows) {
         if (!Array.isArray(rows)) return false;
         /* 방금 내가 보낸 쓰기보다 먼저 떠난 조회는 옛 값이므로 화면에 반영하지 않습니다 */
@@ -2037,6 +2257,573 @@
         applyServerTasks(rows);
         return true;
       });
+  }
+
+  /* ---------------- 📺 유튜브 채널 분석 (v55) ----------------
+     본부가 office_tasks 에 남기는 실측 스냅샷을 읽어 #view-youtube 맨 위에 채널 분석 카드로 그립니다.
+     새 테이블·DDL 없이 기존 테이블만 씁니다.
+       · 실제 저장 형식(2026-12-02 본부 확정): title = '__YT_SNAPSHOT__:' + JSON.stringify(snapshot)
+         — 행 id 344dfd37-d2e2-4b26-a8d1-304c3ee8e5bb, owner 'director', done true
+       · 레거시 호환: title 이 정확히 '__YT_SNAPSHOT__' 이고 JSON 이 detail 등 다른 칸에 있는 경우도 읽습니다.
+       · 키 이름이 조금 달라도(subscribers/subscriberCount/구독자 …) 받아들이도록 별칭으로 파싱합니다.
+       · 스냅샷이 없거나 일부 칸이 비어 있어도 화면이 깨지지 않도록 모두 '—' 폴백을 둡니다.
+     이 행은 할 일·결재함·대시보드 집계에서 모두 제외합니다(isYtRow). */
+
+  var YT_MARK = '__YT_SNAPSHOT__';
+  var YT_LS = 'jju-office-yt-snapshot-v1';
+  var YT = {
+    data: null,        /* 정규화된 분석 값 */
+    raw: null,         /* 스냅샷 원본 JSON(기기 저장용) */
+    stamp: '',         /* 스냅샷 기준 시각 */
+    prev: null,        /* 직전 스냅샷 숫자(증감 계산) */
+    source: 'none',    /* none | server | cache */
+    error: '',
+    _sig: ''
+  };
+
+  /* title 이 '__YT_SNAPSHOT__' 로 시작하면(또는 그 문자열을 품으면) 스냅샷 행 */
+  function isYtRow(row) {
+    return String((row && row.title) || '').indexOf(YT_MARK) !== -1;
+  }
+
+  /* 행 어디에 담겨 있어도 JSON 을 찾아냅니다(칸이 늘어나도 그대로 동작). */
+  function ytJsonFrom(row) {
+    if (!row || typeof row !== 'object') return null;
+    var keys = ['detail', 'payload', 'snapshot', 'data', 'meta', 'json', 'value', 'body', 'content', 'note', 'description', 'extra', 'due_date'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = row[keys[i]];
+      if (v === null || v === undefined || v === '') continue;
+      if (typeof v === 'object') return v;
+      var s = String(v).trim();
+      if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+        try { return JSON.parse(s); } catch (e) { /* 다음 칸 */ }
+      }
+    }
+    /* title 뒤에 이어 붙인 JSON — '__YT_SNAPSHOT__:{"subscribers":155,…}' */
+    var t = String(row.title || '');
+    var at = t.indexOf(YT_MARK);
+    if (at >= 0) {
+      var rest = t.slice(at + YT_MARK.length).replace(/^\s*[:=]?\s*/, '').trim();
+      if (rest.charAt(0) === '{' || rest.charAt(0) === '[') {
+        try { return JSON.parse(rest); } catch (e) { /* JSON 아님 */ }
+      }
+    }
+    return null;
+  }
+
+  /* 키 이름 정규화(대소문자·공백·_·- 무시) 후 첫 번째 값 */
+  function ytPick(obj, names) {
+    if (!obj || typeof obj !== 'object') return null;
+    var map = {};
+    Object.keys(obj).forEach(function (k) { map[String(k).toLowerCase().replace(/[\s_-]/g, '')] = obj[k]; });
+    for (var i = 0; i < names.length; i++) {
+      var key = String(names[i]).toLowerCase().replace(/[\s_-]/g, '');
+      if (Object.prototype.hasOwnProperty.call(map, key)) {
+        var v = map[key];
+        if (v !== null && v !== undefined && v !== '') return v;
+      }
+    }
+    return null;
+  }
+
+  /* '155' · '1,234' · '1.3천' · '조회수 2.8천회' · '1.2K' · '2.4M' → 숫자 */
+  function ytNum(v) {
+    if (typeof v === 'number') return isFinite(v) ? Math.round(v) : null;
+    if (v === null || v === undefined) return null;
+    var s = String(v).replace(/[,\s]/g, '');
+    if (!s) return null;
+    var m = s.match(/([0-9]+(?:\.[0-9]+)?)\s*(억|만|천|[kKmM])?/);
+    if (!m) return null;
+    var n = parseFloat(m[1]);
+    if (!isFinite(n)) return null;
+    var u = m[2] || '';
+    if (u === '억') n *= 100000000;
+    else if (u === '만') n *= 10000;
+    else if (u === '천' || u === 'k' || u === 'K') n *= 1000;
+    else if (u === 'm' || u === 'M') n *= 1000000;
+    return Math.round(n);
+  }
+
+  /* 평균처럼 소수점이 의미 있는 값 — 반올림하지 않습니다. */
+  function ytDec(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[,\s회]/g, ''));
+    return isFinite(n) ? n : null;
+  }
+
+  /* ISO·YYYY-MM-DD·'9일 전'·'2주 전'·'3개월 전' → Date */
+  function ytDate(v, now) {
+    if (v === null || v === undefined || v === '') return null;
+    if (typeof v === 'number') {
+      var ms = v < 1e12 ? v * 1000 : v;
+      var dn = new Date(ms);
+      return isNaN(dn.getTime()) ? null : dn;
+    }
+    var s = String(v).trim();
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) return d;
+    var m = s.match(/([0-9]+)\s*(분|시간|일|주|개월|달|년)\s*전/);
+    if (m) {
+      var n = parseInt(m[1], 10);
+      var unit = m[2];
+      var mult = unit === '분' ? 60000 : unit === '시간' ? 3600000 : unit === '일' ? 86400000
+        : unit === '주' ? 7 * 86400000 : (unit === '개월' || unit === '달') ? 30 * 86400000 : 365 * 86400000;
+      return new Date((now ? now.getTime() : Date.now()) - n * mult);
+    }
+    return null;
+  }
+
+  /* 영상·쇼츠 한 편 정리 */
+  function ytItem(v, i, now) {
+    if (!v || typeof v !== 'object') return null;
+    var title = ytPick(v, ['title', 'name', '제목']) || ('영상 ' + (i + 1));
+    var id = ytPick(v, ['videoId', 'video_id', 'id']);
+    var url = ytPick(v, ['url', 'link', 'watchUrl', 'watch_url']);
+    if (!url && id && /^[\w-]{6,}$/.test(String(id))) url = 'https://www.youtube.com/watch?v=' + encodeURIComponent(String(id));
+    var viewsText = ytPick(v, ['viewsText', 'views_text', 'viewsLabel', '조회수표기']);
+    var whenRaw = ytPick(v, ['publishedAt', 'published_at', 'publishedText', 'published_text', 'published', 'uploadDate', 'upload_date', 'date', 'uploadedAt', 'relative', 'when', '게시일', '업로드']);
+    var views = ytNum(ytPick(v, ['views', 'viewCount', 'view_count', '조회수', '조회']));
+    if (views === null && viewsText) views = ytNum(viewsText);
+    var date = ytDate(whenRaw, now);
+    return {
+      id: id ? String(id) : '',
+      title: String(title),
+      views: views,
+      viewsText: viewsText ? String(viewsText) : '',
+      whenText: whenRaw ? String(whenRaw) : '',
+      date: date,
+      type: String(ytPick(v, ['type', 'kind']) || ''),
+      url: url ? String(url) : ''
+    };
+  }
+
+  /* 어떤 모양의 JSON 이 와도 화면이 쓰는 한 모양으로 정리합니다. */
+  function ytNormalize(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var root = raw;
+    var now = new Date();
+
+    var subs = ytNum(ytPick(root, ['subscribers', 'subscriberCount', 'subscriber_count', 'subs', 'subCount', '구독자', '구독자수']));
+    var prevSubs = ytNum(ytPick(root, ['prevSubscribers', 'prev_subscribers', 'previousSubscribers', 'previous_subscribers', 'lastSubscribers', '직전구독자']));
+    var videoCount = ytNum(ytPick(root, ['videoCount', 'video_count', 'videosCount', 'totalVideos', 'total_video_count', 'videoTotal', '동영상수', '영상수']));
+    var longCount = ytNum(ytPick(root, ['longCount', 'long_count', 'longFormCount', 'long_form_count', '롱폼수']));
+    var shortsCount = ytNum(ytPick(root, ['shortsCount', 'shorts_count', 'shortCount', 'short_count', '쇼츠수']));
+    var totalViews = ytNum(ytPick(root, ['sampledTotalViews', 'sampled_total_views', 'totalViews', 'total_views', 'totalViewCount', 'total_view_count', '표본총조회수', '표본조회수']));
+    var avgViews = ytDec(ytPick(root, ['avgLongViews', 'avg_long_views', 'averageViews', 'avgViews', 'average_view_count', '롱폼평균', '평균조회수']));
+
+    var vlist = ytPick(root, ['recentVideos', 'recent_videos', 'videos', 'items', 'latestVideos', 'recent', 'list']);
+    if (!Array.isArray(vlist)) {
+      var wrap = vlist && typeof vlist === 'object' ?ytPick(vlist, ['items', 'list', 'videos']) : null;
+      vlist = Array.isArray(wrap) ? wrap : [];
+    }
+    var slist = ytPick(root, ['recentShorts', 'recent_shorts', 'shorts', 'shortsList']);
+    if (!Array.isArray(slist)) slist = [];
+
+    var videos = vlist.map(function (v, i) { return ytItem(v, i, now); }).filter(function (v) { return !!v; });
+    var shorts = slist.map(function (v, i) { return ytItem(v, i, now); }).filter(function (v) { return !!v; });
+
+    if (videoCount === null && (videos.length || shorts.length)) videoCount = videos.length + shorts.length;
+    if (longCount === null && videos.length) longCount = videos.length;
+    if (shortsCount === null && shorts.length) shortsCount = shorts.length;
+
+    var top = ytItem(ytPick(root, ['topVideo', 'top_video', 'bestVideo', '최고편']), 0, now);
+    var low = ytItem(ytPick(root, ['lowVideo', 'low_video', 'worstVideo', '최저편']), 0, now);
+
+    /* 최고·최저가 따로 없으면 최근 영상에서 계산 */
+    if (!top || !low) {
+      var pool = videos.concat(shorts).filter(function (v) { return v.views !== null; });
+      var b = null, w = null;
+      pool.forEach(function (v) {
+        if (!b || v.views > b.views) b = v;
+        if (!w || v.views < w.views) w = v;
+      });
+      if (b && w && b !== w) { top = top || b; low = low || w; }
+    }
+
+    /* 최근 영상 평균(조회수가 모두 있으면) */
+    var recentAvg = null;
+    if (videos.length && videos.every(function (v) { return v.views !== null; })) {
+      var sum = 0;
+      videos.forEach(function (v) { sum += v.views; });
+      recentAvg = Math.round(sum / videos.length);
+    }
+
+    /* 최근 영상 평균 업로드 간격(상대시각이 해석되는 앞 몇 편) */
+    var intervalDays = null;
+    var withDates = videos.filter(function (v) { return !!v.date; });
+    if (withDates.length >= 3) {
+      var gaps = 0;
+      for (var i = 1; i < withDates.length; i++) gaps += (withDates[i - 1].date - withDates[i].date) / 86400000;
+      var avgGap = gaps / (withDates.length - 1);
+      if (isFinite(avgGap) && avgGap > 0) intervalDays = Math.round(avgGap * 10) / 10;
+    }
+
+    var capturedRaw = ytPick(root, ['capturedAt', 'captured_at', 'snapshotAt', 'snapshot_at', 'updatedAt', 'updated_at', 'generatedAt', 'measuredAt', 'timestamp', 'at', 'date']);
+    var capturedAt = ytDate(capturedRaw, now);
+    var channel = ytPick(root, ['channel', 'channelHandle', 'handle']);
+    var channelName = ytPick(root, ['channelName', 'channel_name', 'name', 'title']);
+
+    return {
+      channel: channel && typeof channel !== 'object' ? String(channel) : '',
+      channelName: channelName && typeof channelName !== 'object' ? String(channelName) : '',
+      subs: subs,
+      prevSubs: prevSubs,
+      videoCount: videoCount,
+      longCount: longCount,
+      shortsCount: shortsCount,
+      totalViews: totalViews,
+      avgViews: avgViews,
+      recentAvg: recentAvg,
+      top: top,
+      low: low,
+      videos: videos,
+      shorts: shorts,
+      recent: videos,
+      intervalDays: intervalDays,
+      capturedAt: capturedAt,
+      capturedText: capturedAt ? '' : (capturedRaw ? String(capturedRaw) : ''),
+      delta: null
+    };
+  }
+
+  function ytDelta(data, prev) {
+    if (!data) return null;
+    function diff(a, b) { return (a === null || a === undefined || b === null || b === undefined) ? null : a - b; }
+    var d = {
+      subs: diff(data.subs, data.prevSubs !== null && data.prevSubs !== undefined ? data.prevSubs : (prev ? prev.subs : null)),
+      videoCount: diff(data.videoCount, prev ? prev.videoCount : null),
+      totalViews: diff(data.totalViews, prev ? prev.totalViews : null)
+    };
+    if (d.subs === null && d.videoCount === null && d.totalViews === null) return null;
+    return d;
+  }
+
+  function ytLoadCache() {
+    try {
+      var s = JSON.parse(localStorage.getItem(YT_LS) || 'null');
+      return (s && typeof s === 'object') ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function ytSaveCache(data, raw, stamp) {
+    try {
+      var old = ytLoadCache() || { history: [] };
+      var hist = Array.isArray(old.history) ? old.history : [];
+      var key = stamp || (data.capturedAt ? data.capturedAt.toISOString() : '');
+      var entry = {
+        key: key, subs: data.subs, videoCount: data.videoCount, totalViews: data.totalViews,
+        avgViews: data.avgViews, at: data.capturedAt ? data.capturedAt.toISOString() : ''
+      };
+      if (!hist.length || hist[hist.length - 1].key !== key) hist.push(entry);
+      if (hist.length > 30) hist = hist.slice(-30);
+      localStorage.setItem(YT_LS, JSON.stringify({
+        key: key,
+        raw: raw || null,
+        savedAt: new Date().toISOString(),
+        history: hist
+      }));
+    } catch (e) { /* 저장 한도·프라이빗 모드 — 화면은 그대로 둡니다 */ }
+  }
+
+  /* 서버에서 __YT_SNAPSHOT__ 행을 찾아 분석 값으로 바꿉니다. */
+  function ytIngest(rows) {
+    var hits = (Array.isArray(rows) ? rows : []).filter(isYtRow);
+    if (!hits.length) return false;
+    hits.sort(function (a, b) {
+      return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0);
+    });
+    var row = hits[0];
+    var raw = ytJsonFrom(row);
+    if (!raw) { YT.error = 'json'; return false; }
+    var data = ytNormalize(raw);
+    if (!data) { YT.error = 'shape'; return false; }
+
+    var stamp = data.capturedAt ? data.capturedAt.toISOString() : (row.updated_at || row.created_at || '');
+    if (data.capturedAt && row.updated_at) {
+      /* 스냅샷 자체에 실측 시각이 있으면 그 값을 씁니다(행 저장 시각과 다를 수 있음). */
+      stamp = data.capturedAt.toISOString();
+    }
+
+    var cached = ytLoadCache();
+    var prev = null;
+    if (cached && Array.isArray(cached.history)) {
+      for (var i = cached.history.length - 1; i >= 0; i--) {
+        if (cached.history[i].key !== stamp) { prev = cached.history[i]; break; }
+      }
+    }
+    data.delta = ytDelta(data, prev);
+
+    var sig = JSON.stringify([data.subs, data.prevSubs, data.videoCount, data.totalViews, data.avgViews, data.capturedAt,
+      data.videos.map(function (v) { return [v.title, v.views, v.whenText]; }),
+      data.shorts.map(function (v) { return [v.title, v.views, v.whenText]; })]);
+    var same = (YT.source === 'server' && YT._sig === sig && YT.stamp === stamp);
+    YT.data = data; YT.raw = raw; YT.stamp = stamp; YT.prev = prev; YT.source = 'server'; YT.error = ''; YT._sig = sig;
+    ytSaveCache(data, raw, stamp);
+    if (!same) renderYt();
+    return true;
+  }
+
+  function ytFromCache() {
+    if (YT.source === 'server' && YT.data) return true;      /* 서버 값이 더 최신 */
+    var s = ytLoadCache();
+    if (!s) return false;
+    var data = s.raw ? ytNormalize(s.raw) : null;
+    if (!data) return false;
+    var hist = Array.isArray(s.history) ? s.history : [];
+    var prev = null;
+    for (var i = hist.length - 1; i >= 0; i--) {
+      if (hist[i].key !== s.key) { prev = hist[i]; break; }
+    }
+    data.delta = ytDelta(data, prev);
+    YT.data = data; YT.raw = s.raw; YT.stamp = s.key || ''; YT.prev = prev; YT.source = 'cache';
+    return true;
+  }
+
+  /* 채널 분석 카드만 새로 받기(할 일 조회와 별개, 유튜브 탭을 열 때·새로고침 버튼). */
+  function pullYtSnapshot() {
+    if (!SB.connected) return Promise.resolve(false);
+    var path = '/rest/v1/office_tasks?select=*&order=updated_at.desc&limit=100';
+    return sbRequest(path).then(function (rows) {
+      if (!Array.isArray(rows)) return false;
+      return ytIngest(rows);
+    });
+  }
+
+  function ytFmt(n) {
+    if (n === null || n === undefined || n === '') return '—';
+    var v = Number(n);
+    if (!isFinite(v)) return '—';
+    try { return v.toLocaleString('ko-KR'); } catch (e) { return String(v); }
+  }
+
+  function ytFmtDec(n) {
+    if (n === null || n === undefined || n === '') return '—';
+    var v = Number(n);
+    if (!isFinite(v)) return '—';
+    var out = Math.abs(v - Math.round(v)) < 0.05 ? String(Math.round(v)) : v.toFixed(1);
+    try { return Number(out).toLocaleString('ko-KR', { maximumFractionDigits: 1 }); } catch (e) { return out; }
+  }
+
+  function ytAgo(date) {
+    if (!date) return '';
+    var diff = Date.now() - date.getTime();
+    if (diff < 0) diff = 0;
+    var day = Math.round(diff / 86400000);
+    if (day >= 365) return Math.floor(day / 365) + '년 전';
+    if (day >= 30) return Math.floor(day / 30) + '개월 전';
+    if (day >= 7) return Math.floor(day / 7) + '주 전';
+    if (day >= 1) return day + '일 전';
+    var hour = Math.max(1, Math.round(diff / 3600000));
+    return hour + '시간 전';
+  }
+
+  function ytWhen(v) {
+    if (!v) return '';
+    if (v.whenText) return v.whenText;
+    return v.date ? ytAgo(v.date) : '';
+  }
+
+  function ytDateLabel(date) {
+    if (!date) return '';
+    return (date.getMonth() + 1) + '/' + pad2(date.getDate());
+  }
+
+  function koDateOf(d) {
+    try { return d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric' }); }
+    catch (e) { return (d.getMonth() + 1) + '/' + d.getDate(); }
+  }
+
+  function ytStampLabel() {
+    var row = YT.data;
+    var d = row && row.capturedAt;
+    if (!d) return (row && row.capturedText) || '';
+    return koDateOf(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function ytDeltaNode(n, unit) {
+    var span = document.createElement('i');
+    span.className = 'yt-delta';
+    if (n === null || n === undefined) { span.hidden = true; return span; }
+    if (n === 0) { span.classList.add('flat'); span.textContent = '변동 없음'; return span; }
+    span.classList.add(n > 0 ? 'up' : 'down');
+    span.textContent = (n > 0 ? '▲ ' : '▼ ') + ytFmt(Math.abs(n)) + (unit || '');
+    return span;
+  }
+
+  function ytStatNode(label, value, delta, unit) {
+    var box = document.createElement('div');
+    box.className = 'yt-stat';
+    var b = document.createElement('b');
+    b.textContent = value;
+    var sp = document.createElement('span');
+    sp.textContent = label;
+    box.appendChild(b);
+    box.appendChild(sp);
+    if (delta !== undefined) box.appendChild(ytDeltaNode(delta, unit));
+    return box;
+  }
+
+  /* 최고·최저 편 카드 */
+  function ytHighNode(kind, v) {
+    var box = document.createElement('div');
+    box.className = 'yt-high ' + kind;
+    var tag = document.createElement('span');
+    tag.className = 'yt-high-tag';
+    tag.textContent = kind === 'top' ? '최고 조회' : '최저 조회';
+    var tt = document.createElement('b');
+    tt.className = 'yt-high-title';
+    tt.textContent = v.title;
+    var vw = document.createElement('span');
+    vw.className = 'yt-high-views';
+    vw.textContent = (v.viewsText || ytFmt(v.views)) + (v.type === 'shorts' ? ' · 쇼츠' : '');
+    box.appendChild(tag);
+    box.appendChild(tt);
+    box.appendChild(vw);
+    if (v.url) {
+      box.classList.add('is-link');
+      box.addEventListener('click', function () { try { window.open(v.url, '_blank', 'noopener'); } catch (e) { /* ignore */ } });
+    }
+    return box;
+  }
+
+  function ytVideoList(items, label, note) {
+    var wrap = document.createElement('div');
+    wrap.className = 'yt-list';
+    var head = document.createElement('div');
+    head.className = 'yt-list-head';
+    var hb = document.createElement('b');
+    hb.textContent = label;
+    var hs = document.createElement('span');
+    hs.textContent = note || '';
+    head.appendChild(hb);
+    head.appendChild(hs);
+    wrap.appendChild(head);
+
+    var ul = document.createElement('ol');
+    ul.className = 'yt-videos';
+    items.forEach(function (v, vi) {
+      var li = document.createElement('li');
+      var idx = document.createElement('span');
+      idx.className = 'yt-v-idx';
+      idx.textContent = String(vi + 1);
+      var tt = document.createElement('span');
+      tt.className = 'yt-v-title';
+      tt.textContent = v.title;
+      tt.title = v.title;
+      var vw = document.createElement('b');
+      vw.className = 'yt-v-views';
+      vw.textContent = v.views === null ? (v.viewsText || '—') : ytFmt(v.views);
+      var wh = document.createElement('span');
+      wh.className = 'yt-v-when';
+      wh.textContent = ytWhen(v);
+      li.appendChild(idx);
+      li.appendChild(tt);
+      li.appendChild(vw);
+      if (wh.textContent) li.appendChild(wh);
+      var d = YT.data;
+      if (d && d.top && v.id && d.top.id === v.id) { var cb = document.createElement('span'); cb.className = 'yt-v-chip best'; cb.textContent = '최고'; li.appendChild(cb); }
+      if (d && d.low && v.id && d.low.id === v.id) { var cw = document.createElement('span'); cw.className = 'yt-v-chip worst'; cw.textContent = '최저'; li.appendChild(cw); }
+      if (v.url) {
+        li.classList.add('is-link');
+        li.addEventListener('click', function () { try { window.open(v.url, '_blank', 'noopener'); } catch (e) { /* ignore */ } });
+      }
+      ul.appendChild(li);
+    });
+    wrap.appendChild(ul);
+    return wrap;
+  }
+
+  function renderYt() {
+    if (!el.ytBody) return;
+    var d = YT.data;
+    var has = !!(d && (d.subs !== null || d.videoCount !== null || d.totalViews !== null || d.videos.length || d.shorts.length));
+
+    if (el.ytSourceChip) {
+      el.ytSourceChip.textContent = !has ? '스냅샷 대기' : (YT.source === 'cache' ? '지난 스냅샷' : '실측 스냅샷');
+      el.ytSourceChip.className = 'chip ' + (!has ? 'chip-soft' : (YT.source === 'cache' ? 'chip-warn' : 'chip-ok'));
+    }
+    if (el.ytHandleLine) {
+      if (has) {
+        var bits = [];
+        if (d.channel) bits.push(d.channel);
+        if (d.subs !== null) bits.push('구독자 ' + ytFmt(d.subs) + '명');
+        if (d.videoCount !== null) bits.push('영상 ' + ytFmt(d.videoCount) + '개');
+        if (!bits.length) bits.push('@JJU_E-Commerce');
+        el.ytHandleLine.textContent = bits.join(' · ');
+      } else {
+        el.ytHandleLine.textContent = '@JJU_E-Commerce · 채널 통계는 본부 스냅샷에서 불러옵니다';
+      }
+    }
+
+    el.ytBody.innerHTML = '';
+    if (!has) {
+      var empty = document.createElement('div');
+      empty.className = 'yt-empty';
+      var eb = document.createElement('b');
+      eb.textContent = '아직 채널 스냅샷이 없습니다';
+      var ep = document.createElement('p');
+      ep.textContent = '본부가 office_tasks 에 __YT_SNAPSHOT__ 행을 올리면 이 자리에 구독자·영상·조회수와 최근 편 분석이 자동으로 표시됩니다. 지금은 제작 파이프라인만 보입니다.';
+      empty.appendChild(eb);
+      empty.appendChild(ep);
+      el.ytBody.appendChild(empty);
+      if (el.ytNote) el.ytNote.textContent = SB.connected ? '서버 연결됨 · 스냅샷을 기다리는 중입니다.' : 'AI 서버를 연결하면 본부 스냅샷을 받아 옵니다.';
+      return;
+    }
+
+    /* ① 채널 규모 — 구독자(직전 대비) · 전체 영상 · 롱폼 · 쇼츠 */
+    var stats = document.createElement('div');
+    stats.className = 'yt-stats';
+    stats.appendChild(ytStatNode('구독자', ytFmt(d.subs), d.delta ? d.delta.subs : undefined, '명'));
+    stats.appendChild(ytStatNode('전체 영상', ytFmt(d.videoCount), d.delta ? d.delta.videoCount : undefined, '개'));
+    stats.appendChild(ytStatNode('롱폼', ytFmt(d.longCount)));
+    stats.appendChild(ytStatNode('쇼츠', ytFmt(d.shortsCount)));
+    el.ytBody.appendChild(stats);
+
+    /* ② 조회수 — 표본 총 조회 · 롱폼 평균 · 최근 영상 평균 */
+    var stats2 = document.createElement('div');
+    stats2.className = 'yt-stats yt-stats-sub';
+    stats2.appendChild(ytStatNode('표본 총 조회수', ytFmt(d.totalViews), d.delta ? d.delta.totalViews : undefined));
+    stats2.appendChild(ytStatNode('롱폼 평균', d.avgViews === null ? '—' : ytFmtDec(d.avgViews) + '회'));
+    stats2.appendChild(ytStatNode('최근 영상 평균', d.recentAvg === null ? '—' : ytFmt(d.recentAvg) + '회'));
+    el.ytBody.appendChild(stats2);
+
+    var meta = document.createElement('p');
+    meta.className = 'yt-meta';
+    var mbits = [];
+    var stamp = ytStampLabel();
+    if (stamp) mbits.push('스냅샷 ' + stamp + ' 기준');
+    if (d.channelName) mbits.push(d.channelName);
+    if (d.intervalDays) mbits.push('최근 영상 평균 업로드 간격 약 ' + d.intervalDays + '일');
+    meta.textContent = mbits.join(' · ') || '본부 실측 스냅샷';
+    el.ytBody.appendChild(meta);
+
+    /* ③ 최고·최저 편 */
+    if (d.top || d.low) {
+      var highs = document.createElement('div');
+      highs.className = 'yt-highs';
+      if (d.top) highs.appendChild(ytHighNode('top', d.top));
+      if (d.low) highs.appendChild(ytHighNode('low', d.low));
+      el.ytBody.appendChild(highs);
+    }
+
+    /* ④ 최근 영상 / 최근 쇼츠 */
+    if (d.videos.length) {
+      el.ytBody.appendChild(ytVideoList(d.videos, '최근 영상 ' + d.videos.length + '편', '최신순'));
+    } else {
+      var noV = document.createElement('p');
+      noV.className = 'yt-meta';
+      noV.textContent = '최근 영상 목록은 스냅샷에 아직 없습니다.';
+      el.ytBody.appendChild(noV);
+    }
+    if (d.shorts.length) {
+      el.ytBody.appendChild(ytVideoList(d.shorts, '최근 쇼츠 ' + d.shorts.length + '편', '최신순'));
+    }
+
+    if (el.ytNote) {
+      el.ytNote.textContent = YT.source === 'cache'
+        ? '이 기기에 마지막으로 저장된 스냅샷입니다 · 새로고침하거나 서버가 연결되면 최신값으로 바뀝니다.'
+        : '본부가 office_tasks 에 올린 실측 스냅샷입니다 · 새로고침을 누르면 바로 다시 받습니다.';
+    }
   }
 
   /* ---------------- ✅ 결재함 (v48) ----------------
@@ -2063,6 +2850,7 @@
 
   function apvPendingList() {
     return state.tasks.filter(function (t) {
+      if (isYtRow(t)) return false;          /* v55 — 유튜브 스냅샷 행은 결재함 제외 */
       var p = apvParse(t.title);
       return p && p.state === 'pending';
     }).sort(byCreated);
@@ -2070,6 +2858,7 @@
 
   function apvDoneList() {
     return state.tasks.filter(function (t) {
+      if (isYtRow(t)) return false;          /* v55 — 유튜브 스냅샷 행은 결재함 제외 */
       var p = apvParse(t.title);
       return p && p.state !== 'pending';
     }).sort(function (a, b) { return byCreated(b, a); });
@@ -3903,6 +4692,8 @@
       probePhotoColumn();
       /* 연결되면 지금 보고 있는 방을 읽음으로 남깁니다(내 배지에서 나를 빼고 셈). */
       markRead(state.room, true);
+      /* v55 — 유튜브 탭을 보고 있었다면 채널 스냅샷도 한 번 받아 옵니다. */
+      if (state.view === 'youtube') pullYtSnapshot().catch(function () {});
     }).catch(function (e) {
       setServerState('err', e && e.status === 404
         ? '테이블이 없습니다 · 스키마 SQL을 먼저 실행해 주세요'
@@ -3938,6 +4729,7 @@
     pullMessages().catch(function () {});
     /* 할 일·결재함 탭을 보고 있을 때는 매번, 다른 화면에서는 5번에 한 번(약 30초)만 맞춥니다 */
     if (state.view === 'tasks' || state.view === 'approval' || SB.tick % 5 === 0) pullTasks().catch(function () {});
+    if (state.view === 'youtube' && SB.tick % 10 === 0) pullYtSnapshot().catch(function () {});
     /* 회의실 채팅이 화면에 보일 때만(회의실 탭·PC 2단) 읽음 기록·현황을 맞춥니다(각각 20초에 한 번 이내). */
     if (chatVisible()) {
       markRead(state.room);
@@ -4037,7 +4829,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v54';
+  var APP_VERSION = 'v55';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -5313,7 +6105,7 @@
     }
 
     /* ② 오늘 할 일 — 진행 중인 것 중 마감이 가까운 3건(결재 안건은 결재함 몫이라 뺍니다) */
-    var open = state.tasks.filter(function (t) { return !t.done && !apvParse(t.title); });
+    var open = state.tasks.filter(function (t) { return !t.done && !apvParse(t.title) && !isYtRow(t); });
     var taskNote = document.getElementById('pcTaskNote');
     if (taskNote) taskNote.textContent = open.length + '건';
     var taskBox = document.getElementById('pcTasks');
@@ -5482,10 +6274,10 @@
     el.sbMember = document.getElementById('sbMember');
     el.meNote = document.getElementById('meNote');
     el.photoStrip = document.getElementById('photoStrip');
-    el.photoThumb = document.getElementById('photoThumb');
+    el.photoThumbs = document.getElementById('photoThumbs');
+    el.photoCount = document.getElementById('photoCount');
     el.photoMeta = document.getElementById('photoMeta');
     el.photoNote = document.getElementById('photoNote');
-    el.photoDel = document.getElementById('photoDel');
     el.photoBtn = document.getElementById('photoBtn');
     el.cameraBtn = document.getElementById('cameraBtn');
     el.photoInput = document.getElementById('photoInput');
@@ -5493,6 +6285,15 @@
     el.photoModal = document.getElementById('photoModal');
     el.photoBig = document.getElementById('photoBig');
     el.photoMetaLine = document.getElementById('photoMetaLine');
+    el.photoIndex = document.getElementById('photoIndex');
+    el.photoPrev = document.getElementById('photoPrev');
+    el.photoNext = document.getElementById('photoNext');
+    el.ytAnalysis = document.getElementById('ytAnalysis');
+    el.ytBody = document.getElementById('ytBody');
+    el.ytNote = document.getElementById('ytNote');
+    el.ytSourceChip = document.getElementById('ytSourceChip');
+    el.ytHandleLine = document.getElementById('ytHandleLine');
+    el.ytRefresh = document.getElementById('ytRefresh');
     el.photoDl = document.getElementById('photoDl');
     el.photoClose = document.getElementById('photoClose');
     el.photoCloseBtn = document.getElementById('photoCloseBtn');
@@ -5638,16 +6439,24 @@
       if (el.cameraInput) el.cameraInput.click();
     });
     if (el.photoInput) el.photoInput.addEventListener('change', function () {
-      var f = el.photoInput.files && el.photoInput.files[0];
-      pickPhoto(f, 'gallery');
+      pickPhotos(el.photoInput.files, 'gallery');
     });
     if (el.cameraInput) el.cameraInput.addEventListener('change', function () {
       var f = el.cameraInput.files && el.cameraInput.files[0];
       pickPhoto(f, 'camera');
     });
-    if (el.photoDel) el.photoDel.addEventListener('click', function () {
-      clearPhoto();
-      toast('첨부 사진을 뺐어요', 1600);
+    if (el.photoThumbs) el.photoThumbs.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-photo-index]') : null;
+      if (!b) return;
+      removePhotoAt(b.getAttribute('data-photo-index'));
+    });
+    if (el.photoPrev) el.photoPrev.addEventListener('click', function () { stepPhoto(-1); });
+    if (el.photoNext) el.photoNext.addEventListener('click', function () { stepPhoto(1); });
+    if (el.ytRefresh) el.ytRefresh.addEventListener('click', function () {
+      if (!SB.connected) { toast('AI 서버를 연결하면 본부 스냅샷을 받아 옵니다', 2400); return; }
+      el.ytRefresh.classList.add('is-busy');
+      pullYtSnapshot().then(function () { renderYt(); }).catch(function () { renderYt(); })
+        .then(function () { el.ytRefresh.classList.remove('is-busy'); });
     });
     if (el.photoModal) {
       el.photoModal.addEventListener('click', function (e) {
@@ -5699,6 +6508,11 @@
       if (e.target.dataset.close) closeModal();
     });
     document.addEventListener('keydown', function (e) {
+      /* v55 — 사진 라이트박스: ←/→ 로 넘기기 */
+      if (el.photoModal && !el.photoModal.hidden) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepPhoto(-1); return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); stepPhoto(1); return; }
+      }
       if (e.key === 'Escape') { closeReadPop(); closeModal(); closeSheet(); hideMentions(); closePushPanel(); closeDeliverable(); closePhoto(); }
     });
     document.getElementById('sbSave').addEventListener('click', saveServer);
@@ -6022,6 +6836,8 @@
     renderChat();
     renderMapFigures();
     renderTasks();
+    ytFromCache();
+    renderYt();
     renderApprovals();
     renderAskList();
     renderCrew();

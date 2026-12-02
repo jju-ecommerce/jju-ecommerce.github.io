@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=45">
+<link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
 <div class="app" id="app">
@@ -154,15 +154,12 @@
         <div class="chat-log" id="chatLog" aria-live="polite"></div>
         <div class="composer-wrap">
           <div class="photo-strip" id="photoStrip" hidden>
-            <div class="photo-chip">
-              <img class="photo-thumb" id="photoThumb" alt="첨부 사진 미리보기">
-              <div class="photo-info">
-                <span class="photo-title">보낼 사진</span>
-                <span class="photo-meta" id="photoMeta"></span>
-                <span class="photo-note" id="photoNote" hidden></span>
-              </div>
-              <button class="photo-del" id="photoDel" type="button" aria-label="첨부 사진 삭제" title="첨부 사진 삭제">✕</button>
+            <div class="photo-strip-head">
+              <span class="photo-title">보낼 사진 <b id="photoCount"></b></span>
+              <span class="photo-meta" id="photoMeta"></span>
             </div>
+            <div class="photo-thumbs" id="photoThumbs"></div>
+            <span class="photo-note" id="photoNote" hidden></span>
           </div>
           <div class="composer">
             <button class="plus-btn" id="plusBtn" aria-label="멘션 빠른 입력" aria-expanded="false">+</button>
@@ -177,7 +174,7 @@
             <button data-mention="@다온">@다온 <small>과장 · 2번 폰</small></button>
             <button data-mention="@로이">@로이 <small>대리 · 3번 폰</small></button>
             </div>
-            <input class="photo-input" id="photoInput" type="file" accept="image/*" hidden>
+            <input class="photo-input" id="photoInput" type="file" accept="image/*" multiple hidden>
             <input class="photo-input" id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
           </div>
         </div>
@@ -358,7 +355,7 @@
           <div>
             <p class="eyebrow">유튜브 채널</p>
             <h2>쭈대표의 이커머스</h2>
-            <p class="yt-handle">@JJU_E-Commerce · 구독자 150명 도달 <small>(11/19 알림)</small></p>
+            <p class="yt-handle" id="ytHandleLine">@JJU_E-Commerce · 채널 통계는 본부 스냅샷에서 불러옵니다</p>
           </div>
           <a class="ch-link" href="https://www.youtube.com/@JJU_E-Commerce" target="_blank" rel="noopener">채널</a>
         </div>
@@ -369,6 +366,25 @@
         </div>
       </div>
 
+      <!-- v55 — 채널 분석: office_tasks 의 __YT_SNAPSHOT__ 실측 스냅샷으로 채웁니다 -->
+      <div class="card yt-analysis" id="ytAnalysis">
+        <div class="card-head">
+          <h3>📺 채널 분석</h3>
+          <span class="yt-head-right">
+            <span class="chip chip-soft" id="ytSourceChip">스냅샷 확인 중</span>
+            <button class="link-btn" type="button" id="ytRefresh">새로고침</button>
+          </span>
+        </div>
+        <div class="yt-body" id="ytBody"></div>
+        <p class="yt-note" id="ytNote"></p>
+      </div>
+
+      <!-- 기존 대본 목록(1~10회)과 다음 순서 — 제작 파이프라인 -->
+      <div class="yt-pipe">
+        <div class="card-head yt-pipe-head">
+          <h3>🎬 제작 파이프라인</h3>
+          <span class="chip chip-gold">대본 1~10회 · 촬영 1편</span>
+        </div>
       <ol class="ep-list">
         <li class="card ep"><span class="ep-no">1회</span><div class="ep-body"><b>4050 인생 독백</b><p>대본·큐시트 완료 · 촬영 대기</p></div><span class="chip chip-soft">대본</span></li>
         <li class="card ep"><span class="ep-no">2회</span><div class="ep-body"><b>어사이드 활용법</b><p>대본 2안 비교 · 채택 대기</p></div><span class="chip chip-soft">대본</span></li>
@@ -389,6 +405,7 @@
           <li>6회 편집 → 쇼츠 3종 분할</li>
           <li>골드 윙 인트로 영상 삽입</li>
         </ul>
+      </div>
       </div>
     </section>
 
@@ -745,9 +762,12 @@
         <button class="modal-close" id="photoClose" aria-label="닫기">✕</button>
       </div>
       <div class="photo-stage">
+        <button class="photo-nav prev" id="photoPrev" type="button" aria-label="이전 사진" hidden>‹</button>
         <img class="photo-big" id="photoBig" alt="첨부 사진 크게 보기">
+        <button class="photo-nav next" id="photoNext" type="button" aria-label="다음 사진" hidden>›</button>
       </div>
       <p class="photo-meta-line" id="photoMetaLine"></p>
+      <p class="photo-index" id="photoIndex" hidden></p>
       <div class="modal-actions photo-actions">
         <a class="btn primary" id="photoDl" href="#" download="jju-office-photo.jpg">다운로드</a>
         <button class="btn ghost" id="photoCloseBtn" type="button">닫기</button>
@@ -819,6 +839,6 @@
   };
 })();
 </script>
-<script src="app.js?v=54" defer></script>
+<script src="app.js?v=55" defer></script>
 </body>
 </html>
