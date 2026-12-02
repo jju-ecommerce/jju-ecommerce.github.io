@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 <div class="app" id="app">
@@ -366,7 +366,7 @@
         </div>
       </div>
 
-      <!-- v55 — 채널 분석: office_tasks 의 __YT_SNAPSHOT__ 실측 스냅샷으로 채웁니다 -->
+      <!-- v55 — 채널 분석 / v57 — YouTube Data API 실시간(키 없으면 __YT_SNAPSHOT__ 스냅샷) -->
       <div class="card yt-analysis" id="ytAnalysis">
         <div class="card-head">
           <h3>📺 채널 분석</h3>
@@ -375,8 +375,51 @@
             <button class="link-btn" type="button" id="ytRefresh">새로고침</button>
           </span>
         </div>
+
+        <!-- v57 — 멀티채널: 기본 @JJU_E-Commerce + 비교 채널 추가·전환 -->
+        <div class="yt-chbar" id="ytChannelBar">
+          <div class="yt-chips" id="ytChannelChips" aria-label="채널 선택"></div>
+          <form class="yt-chadd" id="ytChannelForm" autocomplete="off">
+            <input id="ytChannelInput" type="text" placeholder="비교 채널 핸들·주소·ID" autocomplete="off" spellcheck="false" aria-label="비교 채널 추가">
+            <button class="link-btn" type="submit" id="ytChannelAdd">＋ 추가</button>
+          </form>
+        </div>
+        <div class="yt-chcards" id="ytChannelCards"></div>
+
+        <!-- v57 — 영상 카드 클릭 시 이 자리에서 인라인 재생 -->
+        <div id="ytPlayerHost"></div>
         <div class="yt-body" id="ytBody"></div>
         <p class="yt-note" id="ytNote"></p>
+
+        <!-- v57 — API 키(이 기기에만 저장 · 화면에는 마스킹만) -->
+        <details class="yt-key" id="ytKeyCard">
+          <summary>🔑 YouTube API 키 <span class="yt-key-state" id="ytKeyState">저장 안 됨</span></summary>
+          <div class="yt-key-body">
+            <p class="yt-meta">키를 넣으면 채널 통계와 키워드 검색이 실시간으로 바뀝니다. 키는 <b>이 기기 브라우저에만</b> 저장되고 화면·서버·스냅샷에 원문이 남지 않습니다. 서버(Edge Function)에 키가 있으면 입력하지 않아도 됩니다.</p>
+            <div class="yt-key-row">
+              <input id="ytKeyInput" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false" aria-label="YouTube Data API 키">
+              <button class="link-btn" type="button" id="ytKeySave">저장</button>
+              <button class="link-btn danger" type="button" id="ytKeyClear">삭제</button>
+            </div>
+            <p class="yt-meta" id="ytKeyNote"></p>
+          </div>
+        </details>
+      </div>
+
+      <!-- v57 — 키워드 영상 검색(API 키 또는 Edge Function 연결 시) -->
+      <div class="card yt-search" id="ytSearchCard">
+        <div class="card-head">
+          <h3>🔎 유튜브 검색</h3>
+          <span class="yt-head-right">
+            <span class="chip chip-soft" id="ytSearchChip">API 연결 시 활성</span>
+          </span>
+        </div>
+        <div class="yt-search-row">
+          <input id="ytSearchInput" type="search" placeholder="쿠팡 소싱, 1688, 생활꿀팁, 달리바 …" autocomplete="off" aria-label="유튜브 검색어">
+          <button class="link-btn" type="button" id="ytSearchBtn">검색</button>
+        </div>
+        <div class="yt-search-chips" id="ytSearchChips"></div>
+        <div class="yt-search-results" id="ytSearchResults"></div>
       </div>
 
       <!-- 기존 대본 목록(1~10회)과 다음 순서 — 제작 파이프라인 -->
@@ -853,6 +896,8 @@
   };
 })();
 </script>
-<script src="app.js?v=56" defer></script>
+<!-- v57 유튜브 API 모듈 — app.js 보다 먼저 실행되어야 초기화 때 바로 씁니다 -->
+<script src="yt_api_module.js?v=57" defer></script>
+<script src="app.js?v=57" defer></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 /* 쭈대표 AI 오피스 · service worker */
-var CACHE = 'jju-office-v50';
+var CACHE = 'jju-office-v51';
 var ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './yt_api_module.js',
   './app.js',
   './assets/boss-avatar.png',
   './assets/char-boss.png',

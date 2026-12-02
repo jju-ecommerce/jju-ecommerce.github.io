@@ -507,7 +507,7 @@
     }
     if (name === 'youtube') {
       renderYt();
-      if (SB.connected) pullYtSnapshot().catch(function () {});
+      if (ytCanPull()) pullYtAuto().catch(function () {});
     }
     if (name === 'blog') {
       /* v56 — 블로그 RSS 카드(본부 스냅샷)도 탭을 열 때 새로 받아 옵니다. */
@@ -2605,6 +2605,512 @@
     });
   }
 
+  /* ---------------- v57 — 유튜브 Data API 실시간 연동 (모듈 · 폴백 우선) ----------------
+     window.JjuYouTubeApi(로이 대리 v57.1.0)가 있으면 실시간 API 를 쓰고, 모듈이 없거나
+     키·Edge Function 이 없어 실패하면 v56 스냅샷 경로(__YT_SNAPSHOT__)로 조용히 돌아갑니다.
+       · 상태 칩: 'YouTube API 실시간' / '실측 스냅샷' / '지난 스냅샷' / '스냅샷 대기'
+       · API 키는 모듈이 이 기기 localStorage 에만 두고, 화면에는 마스킹 값만 그립니다.
+       · 비교 채널·검색은 API 가 살아 있을 때만 조회하고, 실패는 토스트 한 줄로 끝냅니다. */
+
+  var YT_HANDLE_DEFAULT = '@JJU_E-Commerce';
+  var YT_CH_LS = 'jju-office-yt-channels-v1';
+  var YTCH = { list: [YT_HANDLE_DEFAULT], active: YT_HANDLE_DEFAULT, info: {}, busy: '' };
+
+  function ytApi() { return window.JjuYouTubeApi || null; }
+
+  /* 서버가 없어도 이 기기에 키가 있으면 유튜브는 실시간으로 받을 수 있습니다. */
+  function ytCanPull() {
+    if (SB.connected) return true;
+    var mod = ytApi();
+    return !!(mod && typeof mod.hasApiKey === 'function' && mod.hasApiKey());
+  }
+
+  /* 핸들 · 채널 주소 · 채널 ID 를 하나의 표기로 */
+  function ytChannelNorm(v) {
+    var s = String(v || '').trim().replace(/\s+/g, '');
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) {
+      var m = s.match(/youtube\.com\/(@[A-Za-z0-9._-]+)/i);
+      if (m) return m[1].replace(/[.,]+$/, '');
+      var c = s.match(/youtube\.com\/channel\/(UC[A-Za-z0-9_-]+)/i);
+      if (c) return c[1];
+      return '';
+    }
+    if (/^UC[A-Za-z0-9_-]{20,}$/.test(s)) return s;
+    s = s.replace(/[.,;]+$/, '');
+    return s.charAt(0) === '@' ? s : '@' + s;
+  }
+
+  function ytChannelLoad() {
+    try {
+      var s = JSON.parse(localStorage.getItem(YT_CH_LS) || 'null');
+      if (!s || typeof s !== 'object') return;
+      var out = [YT_HANDLE_DEFAULT];
+      (Array.isArray(s.list) ? s.list : []).forEach(function (h) {
+        var n = ytChannelNorm(h);
+        if (n && out.indexOf(n) === -1) out.push(n);
+      });
+      YTCH.list = out;
+      var act = ytChannelNorm(s.active);
+      YTCH.active = out.indexOf(act) !== -1 ? act : YT_HANDLE_DEFAULT;
+      if (s.info && typeof s.info === 'object') {
+        YTCH.info = {};
+        out.forEach(function (h) { if (s.info[h] && typeof s.info[h] === 'object') YTCH.info[h] = s.info[h]; });
+      }
+    } catch (e) { /* 기기 저장을 읽지 못해도 기본 채널로 동작 */ }
+  }
+
+  function ytChannelSave() {
+    try {
+      localStorage.setItem(YT_CH_LS, JSON.stringify({ list: YTCH.list, active: YTCH.active, info: YTCH.info }));
+    } catch (e) { /* 저장 한도·프라이빗 모드 — 화면은 그대로 */ }
+  }
+
+  function ytShortStamp(v) {
+    var d = ytDate(v);
+    if (!d) return '';
+    return ytDateLabel(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  /* 채널 하나의 마지막 조회 결과를 기억합니다(비교 카드용). */
+  function ytChannelRemember(handle, r) {
+    var info = { source: 'none', error: '' };
+    var n = r && r.normalized ? r.normalized : null;
+    if (r && !r.isFallback && n) {
+      info = { name: n.channelName || '', subs: n.subs, videos: n.videoCount, longs: n.longCount,
+        shorts: n.shortsCount, views: n.totalViews, avg: n.avgViews, source: 'live', at: r.fetchedAt || '' };
+    } else if (r && r.isFallback && n && handle === YT_HANDLE_DEFAULT) {
+      /* 기본 채널은 스냅샷 값도 같은 채널 것이라 그대로 기억합니다. */
+      info = { name: n.channelName || '', subs: n.subs, videos: n.videoCount, longs: n.longCount,
+        shorts: n.shortsCount, views: n.totalViews, avg: n.avgViews, source: 'snapshot', at: r.fetchedAt || '' };
+    } else {
+      var old = YTCH.info[handle];
+      if (old && old.source === 'live') info = old;      /* 마지막 실시간 값을 지우지 않습니다 */
+      else info.error = (r && r.fallbackReason) || 'error';
+    }
+    YTCH.info[handle] = info;
+    ytChannelSave();
+  }
+
+  function ytChannelMetrics(h) {
+    if (h === YTCH.active && YT.data) {
+      var d = YT.data;
+      return { name: d.channelName || '', subs: d.subs, videos: d.videoCount, longs: d.longCount,
+        shorts: d.shortsCount, views: d.totalViews, avg: d.avgViews, at: YT.stamp || '',
+        source: YT.source === 'api' ? 'live' : (YT.source === 'cache' ? 'cache' : 'snapshot') };
+    }
+    return YTCH.info[h] || { source: 'none' };
+  }
+
+  function ytChannelCard(h) {
+    var m = ytChannelMetrics(h);
+    var box = document.createElement('div');
+    box.className = 'yt-ch-card' + (h === YTCH.active ? ' is-active' : '');
+    box.setAttribute('data-yt-channel', h);
+
+    var top = document.createElement('div');
+    top.className = 'yt-ch-top';
+    var nm = document.createElement('b');
+    nm.textContent = m.name || h;
+    nm.title = h;
+    top.appendChild(nm);
+    var chip = document.createElement('span');
+    chip.className = 'chip yt-ch-src ' + (m.source === 'live' ? 'chip-ok'
+      : (m.source === 'none' ? 'chip-soft' : 'chip-warn'));
+    chip.textContent = (h === YTCH.active ? '표시 중 · ' : '')
+      + (m.source === 'live' ? 'YouTube API 실시간'
+        : m.source === 'snapshot' ? '실측 스냅샷'
+          : m.source === 'cache' ? '지난 스냅샷' : '미조회');
+    top.appendChild(chip);
+    box.appendChild(top);
+
+    var nums = document.createElement('p');
+    nums.className = 'yt-ch-nums';
+    nums.textContent = m.source === 'none'
+      ? h + ' · API 키를 연결하면 조회됩니다'
+      : ['구독자 ' + ytFmt(m.subs) + '명', '영상 ' + ytFmt(m.videos) + '개',
+        '롱폼 ' + ytFmt(m.longs), '쇼츠 ' + ytFmt(m.shorts)].join(' · ');
+    box.appendChild(nums);
+
+    if (m.source !== 'none') {
+      var sub = document.createElement('p');
+      sub.className = 'yt-ch-sub';
+      var bits = ['표본 조회 ' + ytFmt(m.views) + '회'];
+      if (m.avg !== null && m.avg !== undefined) bits.push('롱폼 평균 ' + ytFmtDec(m.avg) + '회');
+      var at = ytShortStamp(m.at);
+      if (at) bits.push(at);
+      sub.textContent = bits.join(' · ');
+      box.appendChild(sub);
+    }
+
+    var acts = document.createElement('div');
+    acts.className = 'yt-ch-acts';
+    var pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'link-btn';
+    pick.textContent = YTCH.busy === h ? '조회 중…' : (h === YTCH.active ? '새로고침' : '조회');
+    pick.setAttribute('data-yt-pick', h);
+    if (YTCH.busy === h) pick.classList.add('is-busy');
+    acts.appendChild(pick);
+    if (h !== YT_HANDLE_DEFAULT) {
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'link-btn danger';
+      del.textContent = '삭제';
+      del.setAttribute('data-yt-del', h);
+      acts.appendChild(del);
+    }
+    box.appendChild(acts);
+    return box;
+  }
+
+  function ytChannelRender() {
+    if (el.ytChannelChips) {
+      el.ytChannelChips.innerHTML = '';
+      YTCH.list.forEach(function (h) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip yt-ch-chip' + (h === YTCH.active ? ' is-on' : ' chip-soft');
+        b.textContent = (h === YTCH.active ? '● ' : '') + (h === YT_HANDLE_DEFAULT ? '기본 ' : '') + h;
+        b.title = h;
+        b.setAttribute('data-yt-pick', h);
+        b.setAttribute('aria-pressed', h === YTCH.active ? 'true' : 'false');
+        if (YTCH.busy === h) b.classList.add('is-busy');
+        el.ytChannelChips.appendChild(b);
+      });
+    }
+    if (el.ytChannelCards) {
+      el.ytChannelCards.innerHTML = '';
+      YTCH.list.forEach(function (h) { el.ytChannelCards.appendChild(ytChannelCard(h)); });
+      /* 한 곳뿐이면 칩과 같은 내용이 두 번 보이지 않게 접어 둡니다. */
+      el.ytChannelCards.hidden = YTCH.list.length < 2;
+    }
+  }
+
+  /* 채널 전환 조회 — 성공해야 그 채널로 화면을 바꿉니다(실패 때 기존 화면 유지). */
+  function ytChannelPick(h) {
+    h = ytChannelNorm(h);
+    if (!h) return;
+    var mod = ytApi();
+    if (h === YT_HANDLE_DEFAULT) {
+      YTCH.active = YT_HANDLE_DEFAULT;
+      ytChannelSave();
+      ytChannelRender();
+      pullYtAuto(true).then(function () { renderYt(); ytChannelRender(); });
+      return;
+    }
+    if (!mod || typeof mod.fetchChannelData !== 'function') {
+      toast('YouTube API 모듈이 없어 비교 채널을 조회할 수 없습니다', 2600);
+      return;
+    }
+    YTCH.busy = h;
+    ytChannelRender();
+    mod.fetchChannelData({
+      handle: h,
+      supabaseUrl: state.supabase.url,
+      supabaseAnonKey: state.supabase.key,
+      force: true
+    }).then(function (r) {
+      YTCH.busy = '';
+      ytChannelRemember(h, r);
+      if (!r.isFallback && r.normalized) {
+        YTCH.active = h;
+        YT.data = r.normalized;
+        YT.raw = r.raw;
+        YT.stamp = r.fetchedAt || '';
+        YT.source = 'api';
+        YT.error = '';
+        YT._sig = '';
+        ytChannelSave();
+        ytSaveCache(YT.data, r.raw, YT.stamp);
+        renderYt();
+      } else {
+        toast(r.fallbackReason === 'channel_not_found'
+          ? '채널을 찾지 못했습니다 · 핸들을 확인해 주세요'
+          : 'API 연결 후 조회할 수 있어요 · 지금은 기본 채널 스냅샷만 표시합니다', 3000);
+      }
+      ytChannelRender();
+    }).catch(function () {
+      YTCH.busy = '';
+      ytChannelRender();
+      toast('채널을 불러오지 못했습니다', 2400);
+    });
+  }
+
+  function ytChannelAdd(raw) {
+    var h = ytChannelNorm(raw);
+    if (!h) { toast('핸들(@…) · 채널 주소 · 채널 ID(UC…) 중 하나로 입력해 주세요', 3000); return false; }
+    if (!ytApi()) { toast('YouTube API 모듈이 없어 채널을 추가할 수 없습니다', 2600); return false; }
+    if (YTCH.list.indexOf(h) !== -1) { toast('이미 추가된 채널입니다', 2000); ytChannelPick(h); return false; }
+    YTCH.list.push(h);
+    ytChannelSave();
+    ytChannelRender();
+    ytChannelPick(h);
+    return true;
+  }
+
+  function ytChannelRemove(h) {
+    if (!h || h === YT_HANDLE_DEFAULT) return;
+    YTCH.list = YTCH.list.filter(function (x) { return x !== h; });
+    delete YTCH.info[h];
+    if (YTCH.active === h) {
+      YTCH.active = YT_HANDLE_DEFAULT;
+      ytChannelSave();
+      ytChannelRender();
+      ytChannelPick(YT_HANDLE_DEFAULT);
+      return;
+    }
+    ytChannelSave();
+    ytChannelRender();
+  }
+
+  /* 실시간 API 우선 → 실패하면 v56 스냅샷(모듈이 없거나 기본 채널일 때) */
+  function pullYtAuto(force) {
+    var mod = ytApi();
+    var handle = YTCH.active || YT_HANDLE_DEFAULT;
+    if (!mod || typeof mod.fetchChannelData !== 'function') {
+      if (handle !== YT_HANDLE_DEFAULT) { renderYt(); return Promise.resolve(false); }
+      return pullYtSnapshot();
+    }
+    return mod.fetchChannelData({
+      handle: handle,
+      supabaseUrl: state.supabase.url,
+      supabaseAnonKey: state.supabase.key,
+      force: !!force
+    }).then(function (r) {
+      ytChannelRemember(handle, r);
+      if (!r.isFallback && r.normalized) {
+        YT.data = r.normalized;
+        YT.raw = r.raw;
+        YT.stamp = r.fetchedAt || '';
+        YT.source = 'api';
+        YT.error = '';
+        YT._sig = '';
+        ytSaveCache(YT.data, r.raw, YT.stamp);
+        renderYt();
+        ytChannelRender();
+        return true;
+      }
+      if (handle === YT_HANDLE_DEFAULT) {
+        return pullYtSnapshot().then(function (okSign) { ytChannelRender(); return okSign; });
+      }
+      /* 비교 채널이 실패했는데 보여 줄 값도 없으면 기본 채널 스냅샷으로 돌아갑니다. */
+      if (!YT.data) {
+        YTCH.active = YT_HANDLE_DEFAULT;
+        ytChannelSave();
+        return pullYtAuto(force);
+      }
+      ytChannelRender();
+      return false;
+    }).catch(function () {
+      if (handle === YT_HANDLE_DEFAULT) return pullYtSnapshot();
+      return false;
+    });
+  }
+
+  /* 영상 카드 → 이 자리에서 인라인 재생(모듈이 없으면 새 탭) */
+  function ytPlay(v) {
+    if (!v) return;
+    var mod = ytApi();
+    var host = el.ytPlayerHost;
+    if (mod && host && v.id && typeof mod.renderInlinePlayer === 'function') {
+      var player = null;
+      try { player = mod.renderInlinePlayer(host, v.id, v.title); } catch (e) { player = null; }
+      if (player) {
+        try { host.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e2) { /* ignore */ }
+        return;
+      }
+    }
+    if (v.url) { try { window.open(v.url, '_blank', 'noopener'); } catch (e3) { /* ignore */ } }
+  }
+
+  /* ---------------- v57 — 키워드 검색 · API 키 패널 ---------------- */
+  var YT_SEARCH_CHIPS = ['쿠팡 소싱', '1688', '생활꿀팁', '달리바'];
+
+  function ytSearchSetChip(text, tone) {
+    if (!el.ytSearchChip) return;
+    el.ytSearchChip.textContent = text;
+    el.ytSearchChip.className = 'chip ' + (tone || 'chip-soft');
+  }
+
+  function ytSearchChipIdle() {
+    var mod = ytApi();
+    ytSearchSetChip(!mod ? '모듈 미로드'
+      : mod.hasApiKey() ? '내 키 사용 중'
+        : (state.supabase.url && state.supabase.key) ? '서버 연결 시 활성'
+          : 'API 연결 시 활성');
+  }
+
+  function ytRenderSearchChips() {
+    if (!el.ytSearchChips) return;
+    el.ytSearchChips.innerHTML = '';
+    YT_SEARCH_CHIPS.forEach(function (kw) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip chip-soft yt-chip-btn';
+      b.textContent = kw;
+      b.addEventListener('click', function () {
+        if (el.ytSearchInput) el.ytSearchInput.value = kw;
+        ytDoSearch();
+      });
+      el.ytSearchChips.appendChild(b);
+    });
+  }
+
+  function ytDoSearch() {
+    var mod = ytApi();
+    if (!el.ytSearchInput || !el.ytSearchResults) return;
+    var q = (el.ytSearchInput.value || '').trim();
+    if (!mod) { ytSearchSetChip('모듈 미로드', 'chip-warn'); return; }
+    if (!q) { ytSearchSetChip('검색어를 입력하세요', 'chip-warn'); return; }
+    ytSearchSetChip('검색 중…');
+    if (el.ytSearchBtn) el.ytSearchBtn.classList.add('is-busy');
+    mod.searchVideos({
+      query: q, maxResults: 10,
+      supabaseUrl: state.supabase.url, supabaseAnonKey: state.supabase.key
+    }).then(function (s) {
+      if (el.ytSearchBtn) el.ytSearchBtn.classList.remove('is-busy');
+      el.ytSearchResults.innerHTML = '';
+      if (s.isFallback) {
+        ytSearchSetChip(s.fallbackReason === 'not_configured' ? 'API 키 미연결' : '검색 불가', 'chip-warn');
+        var p = document.createElement('p');
+        p.className = 'yt-meta';
+        p.textContent = s.message || '검색을 사용할 수 없습니다.';
+        el.ytSearchResults.appendChild(p);
+        return;
+      }
+      ytSearchSetChip(s.count + '건', s.count ? 'chip-ok' : 'chip-soft');
+      s.results.forEach(function (v) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'yt-result';
+        row.setAttribute('data-video-id', v.video_id || '');
+        if (v.thumbnail) {
+          var th = document.createElement('img');
+          th.src = v.thumbnail;
+          th.alt = '';
+          th.loading = 'lazy';
+          row.appendChild(th);
+        }
+        var box = document.createElement('span');
+        box.className = 'yt-result-body';
+        var tt = document.createElement('b');
+        tt.textContent = v.title;
+        var mt = document.createElement('span');
+        mt.className = 'yt-meta';
+        mt.textContent = [v.channel_title, v.views === null || v.views === undefined ? '' : ytFmt(v.views) + '회',
+          v.published_text, v.is_shorts ? '쇼츠' : v.duration_text].filter(Boolean).join(' · ');
+        box.appendChild(tt);
+        box.appendChild(mt);
+        row.appendChild(box);
+        row.addEventListener('click', function () {
+          var m2 = ytApi();
+          var player = null;
+          if (m2 && m2.renderInlinePlayer) {
+            try { player = m2.renderInlinePlayer(el.ytSearchResults, v.video_id, v.title); } catch (e) { player = null; }
+          }
+          if (!player && v.url) { try { window.open(v.url, '_blank', 'noopener'); } catch (e2) { /* ignore */ } }
+        });
+        el.ytSearchResults.appendChild(row);
+      });
+      if (!s.count) {
+        var none = document.createElement('p');
+        none.className = 'yt-meta';
+        none.textContent = s.message || '검색 결과가 없습니다.';
+        el.ytSearchResults.appendChild(none);
+      }
+    }).catch(function () {
+      if (el.ytSearchBtn) el.ytSearchBtn.classList.remove('is-busy');
+      ytSearchSetChip('검색 실패', 'chip-warn');
+    });
+  }
+
+  function ytKeyRefresh() {
+    var mod = ytApi();
+    var has = !!(mod && typeof mod.hasApiKey === 'function' && mod.hasApiKey());
+    if (el.ytKeyState) {
+      el.ytKeyState.textContent = has ? ('저장됨 · ' + mod.maskKey()) : '저장 안 됨';
+      el.ytKeyState.classList.toggle('on', has);
+    }
+    if (el.ytKeyClear) el.ytKeyClear.disabled = !has;
+    if (el.ytKeyNote) {
+      el.ytKeyNote.textContent = !mod
+        ? '모듈을 불러오지 못했습니다 · 스냅샷으로 동작합니다.'
+        : has
+          ? '키는 이 기기에만 저장돼 있습니다 · 다른 기기에서는 다시 입력해야 합니다.'
+          : '키가 없으면 스냅샷으로 표시됩니다 · 서버(Edge Function)에 키가 있으면 입력 없이도 실시간으로 바뀝니다.';
+    }
+  }
+
+  function ytKeySave() {
+    var mod = ytApi();
+    if (!mod || typeof mod.setApiKey !== 'function') {
+      toast('YouTube API 모듈을 불러오지 못했습니다', 2400);
+      return;
+    }
+    var k = (el.ytKeyInput && el.ytKeyInput.value || '').trim().replace(/^["']|["']$/g, '').trim();
+    if (!k) { toast('API 키를 입력해 주세요', 2000); return; }
+    if (!/^AIza[0-9A-Za-z_-]{10,}$/.test(k)) {
+      toast('YouTube Data API 키 형식이 아닙니다 (AIza…)', 2600);
+      return;
+    }
+    mod.setApiKey(k);
+    if (el.ytKeyInput) el.ytKeyInput.value = '';   /* 평문 키를 화면에 남기지 않습니다 */
+    ytKeyRefresh();
+    ytSearchChipIdle();
+    toast('API 키를 저장했어요 · 실시간으로 바뀝니다', 2400);
+    pullYtAuto(true).then(function () { renderYt(); ytChannelRender(); });
+  }
+
+  function ytKeyClear() {
+    var mod = ytApi();
+    if (!mod || typeof mod.clearApiKey !== 'function') return;
+    mod.clearApiKey();
+    if (el.ytKeyInput) el.ytKeyInput.value = '';
+    YTCH.active = YT_HANDLE_DEFAULT;
+    ytChannelSave();
+    ytKeyRefresh();
+    ytSearchChipIdle();
+    toast('API 키를 지웠어요 · 스냅샷으로 동작합니다', 2400);
+    ytChannelRender();
+    pullYtAuto(true).then(function () { renderYt(); ytChannelRender(); });
+  }
+
+  function initYtTools() {
+    ytChannelLoad();
+    ytChannelRender();
+    ytKeyRefresh();
+    ytRenderSearchChips();
+    ytSearchChipIdle();
+
+    if (el.ytChannelChips) el.ytChannelChips.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-yt-pick]') : null;
+      if (b) ytChannelPick(b.getAttribute('data-yt-pick'));
+    });
+    if (el.ytChannelCards) el.ytChannelCards.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!b) return;
+      var pick = b.getAttribute('data-yt-pick');
+      var del = b.getAttribute('data-yt-del');
+      if (pick) ytChannelPick(pick);
+      else if (del) ytChannelRemove(del);
+    });
+    if (el.ytChannelForm) el.ytChannelForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var okAdd = ytChannelAdd(el.ytChannelInput ? el.ytChannelInput.value : '');
+      if (okAdd && el.ytChannelInput) el.ytChannelInput.value = '';
+    });
+    if (el.ytKeySave) el.ytKeySave.addEventListener('click', ytKeySave);
+    if (el.ytKeyClear) el.ytKeyClear.addEventListener('click', ytKeyClear);
+    if (el.ytKeyInput) el.ytKeyInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); ytKeySave(); }
+    });
+    if (el.ytSearchBtn) el.ytSearchBtn.addEventListener('click', ytDoSearch);
+    if (el.ytSearchInput) el.ytSearchInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); ytDoSearch(); }
+    });
+  }
+
   function ytFmt(n) {
     if (n === null || n === undefined || n === '') return '—';
     var v = Number(n);
@@ -2697,7 +3203,7 @@
     box.appendChild(vw);
     if (v.url) {
       box.classList.add('is-link');
-      box.addEventListener('click', function () { try { window.open(v.url, '_blank', 'noopener'); } catch (e) { /* ignore */ } });
+      box.addEventListener('click', function () { ytPlay(v); });
     }
     return box;
   }
@@ -2741,7 +3247,7 @@
       if (d && d.low && v.id && d.low.id === v.id) { var cw = document.createElement('span'); cw.className = 'yt-v-chip worst'; cw.textContent = '최저'; li.appendChild(cw); }
       if (v.url) {
         li.classList.add('is-link');
-        li.addEventListener('click', function () { try { window.open(v.url, '_blank', 'noopener'); } catch (e) { /* ignore */ } });
+        li.addEventListener('click', function () { ytPlay(v); });
       }
       ul.appendChild(li);
     });
@@ -2755,7 +3261,11 @@
     var has = !!(d && (d.subs !== null || d.videoCount !== null || d.totalViews !== null || d.videos.length || d.shorts.length));
 
     if (el.ytSourceChip) {
-      el.ytSourceChip.textContent = !has ? '스냅샷 대기' : (YT.source === 'cache' ? '지난 스냅샷' : '실측 스냅샷');
+      var chipLabel = !has ? '스냅샷 대기'
+        : YT.source === 'api' ? 'YouTube API 실시간'
+          : YT.source === 'cache' ? '지난 스냅샷'
+            : '실측 스냅샷';
+      el.ytSourceChip.textContent = chipLabel;
       el.ytSourceChip.className = 'chip ' + (!has ? 'chip-soft' : (YT.source === 'cache' ? 'chip-warn' : 'chip-ok'));
     }
     if (el.ytHandleLine) {
@@ -2836,9 +3346,11 @@
     }
 
     if (el.ytNote) {
-      el.ytNote.textContent = YT.source === 'cache'
-        ? '이 기기에 마지막으로 저장된 스냅샷입니다 · 새로고침하거나 서버가 연결되면 최신값으로 바뀝니다.'
-        : '본부가 office_tasks 에 올린 실측 스냅샷입니다 · 새로고침을 누르면 바로 다시 받습니다.';
+      el.ytNote.textContent = YT.source === 'api'
+        ? 'YouTube Data API v3 실시간 값입니다 · 새로고침하면 바로 갱신됩니다.'
+        : YT.source === 'cache'
+          ? '이 기기에 마지막으로 저장된 스냅샷입니다 · 새로고침하거나 서버가 연결되면 최신값으로 바뀝니다.'
+          : '본부가 office_tasks 에 올린 실측 스냅샷입니다 · 새로고침을 누르면 바로 다시 받습니다.';
     }
   }
 
@@ -5236,8 +5748,8 @@
       probePhotoColumn();
       /* 연결되면 지금 보고 있는 방을 읽음으로 남깁니다(내 배지에서 나를 빼고 셈). */
       markRead(state.room, true);
-      /* v55 — 유튜브 탭을 보고 있었다면 채널 스냅샷도 한 번 받아 옵니다. */
-      if (state.view === 'youtube') pullYtSnapshot().catch(function () {});
+      /* v57 — 유튜브 탭을 보고 있었다면 채널 데이터를 한 번 받아 옵니다(키 없으면 스냅샷). */
+      if (state.view === 'youtube') pullYtAuto().catch(function () {});
       /* v56 — 블로그 탭을 보고 있었다면 블로그 RSS 스냅샷도 한 번 받아 옵니다. */
       if (state.view === 'blog') pullBlogSnapshot().catch(function () {});
     }).catch(function (e) {
@@ -5275,7 +5787,7 @@
     pullMessages().catch(function () {});
     /* 할 일·결재함 탭을 보고 있을 때는 매번, 다른 화면에서는 5번에 한 번(약 30초)만 맞춥니다 */
     if (state.view === 'tasks' || state.view === 'approval' || SB.tick % 5 === 0) pullTasks().catch(function () {});
-    if (state.view === 'youtube' && SB.tick % 10 === 0) pullYtSnapshot().catch(function () {});
+    if (state.view === 'youtube' && SB.tick % 10 === 0) pullYtAuto().catch(function () {});
     if (state.view === 'blog' && SB.tick % 10 === 0) pullBlogSnapshot().catch(function () {});
     /* 회의실 채팅이 화면에 보일 때만(회의실 탭·PC 2단) 읽음 기록·현황을 맞춥니다(각각 20초에 한 번 이내). */
     if (chatVisible()) {
@@ -5376,7 +5888,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v56';
+  var APP_VERSION = 'v57';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -6841,6 +7353,22 @@
     el.ytSourceChip = document.getElementById('ytSourceChip');
     el.ytHandleLine = document.getElementById('ytHandleLine');
     el.ytRefresh = document.getElementById('ytRefresh');
+    el.ytPlayerHost = document.getElementById('ytPlayerHost');
+    el.ytChannelBar = document.getElementById('ytChannelBar');
+    el.ytChannelChips = document.getElementById('ytChannelChips');
+    el.ytChannelCards = document.getElementById('ytChannelCards');
+    el.ytChannelForm = document.getElementById('ytChannelForm');
+    el.ytChannelInput = document.getElementById('ytChannelInput');
+    el.ytKeyState = document.getElementById('ytKeyState');
+    el.ytKeyInput = document.getElementById('ytKeyInput');
+    el.ytKeySave = document.getElementById('ytKeySave');
+    el.ytKeyClear = document.getElementById('ytKeyClear');
+    el.ytKeyNote = document.getElementById('ytKeyNote');
+    el.ytSearchChip = document.getElementById('ytSearchChip');
+    el.ytSearchInput = document.getElementById('ytSearchInput');
+    el.ytSearchBtn = document.getElementById('ytSearchBtn');
+    el.ytSearchChips = document.getElementById('ytSearchChips');
+    el.ytSearchResults = document.getElementById('ytSearchResults');
     el.blogSnapChip = document.getElementById('blogSnapChip');
     el.blogSnapLine = document.getElementById('blogSnapLine');
     el.blogSnapBody = document.getElementById('blogSnapBody');
@@ -7005,9 +7533,9 @@
     if (el.photoPrev) el.photoPrev.addEventListener('click', function () { stepPhoto(-1); });
     if (el.photoNext) el.photoNext.addEventListener('click', function () { stepPhoto(1); });
     if (el.ytRefresh) el.ytRefresh.addEventListener('click', function () {
-      if (!SB.connected) { toast('AI 서버를 연결하면 본부 스냅샷을 받아 옵니다', 2400); return; }
+      if (!ytCanPull()) { toast('AI 서버를 연결하거나 API 키를 넣으면 바로 받아 옵니다', 2600); return; }
       el.ytRefresh.classList.add('is-busy');
-      pullYtSnapshot().then(function () { renderYt(); }).catch(function () { renderYt(); })
+      pullYtAuto(true).then(function () { renderYt(); ytChannelRender(); }).catch(function () { renderYt(); })
         .then(function () { el.ytRefresh.classList.remove('is-busy'); });
     });
     if (el.blogRefresh) el.blogRefresh.addEventListener('click', function () {
@@ -7407,6 +7935,7 @@
     if (el.meNote) el.meNote.textContent = pnameOf(ME.id);
     if (el.sbMember) el.sbMember.value = ME.id;
     bind();
+    initYtTools();
 
     var params = new URLSearchParams(location.search);
     var v = params.get('view');
