@@ -2182,6 +2182,15 @@
       undo.textContent = '되돌리기';
       acts.appendChild(undo);
     }
+    /* v53 — 항목별 삭제(두 번 눌러 확인). 대기·처리 완료 둘 다에서 숨길 수 있습니다. */
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'apv-btn del';
+    del.setAttribute('data-apv-del', '1');
+    del.setAttribute('aria-label', (p ? p.title : t.title) + ' 삭제');
+    del.title = '이 결재 항목을 삭제';
+    del.innerHTML = '<span aria-hidden="true">🗑️</span> <span class="apv-del-txt">삭제</span>';
+    acts.appendChild(del);
     li.appendChild(acts);
     return li;
   }
@@ -2316,6 +2325,41 @@
       renderApprovals();
       renderTasks();
       toast('서버 반영 실패 · 연결을 확인해 주세요');
+    });
+  }
+
+  /* v53 — 결재 항목 삭제 — 화면에서 먼저 빼고 office_tasks 행을 DELETE 합니다.
+     실패하면 원래 자리로 되돌리고 알립니다. */
+  function deleteApproval(t) {
+    var cur = liveTask(t);
+    var idx = state.tasks.indexOf(cur);
+    taskGone[cur.id] = Date.now();
+    state.tasks = state.tasks.filter(function (x) { return x.id !== cur.id; });
+    renderApprovals();
+    renderTasks();
+
+    function restore(why) {
+      delete taskGone[cur.id];
+      if (!state.tasks.some(function (x) { return x.id === cur.id; })) {
+        if (idx >= 0) state.tasks.splice(idx, 0, cur);
+        else state.tasks.push(cur);
+      }
+      renderApprovals();
+      renderTasks();
+      toast(why, 3200);
+    }
+
+    if (cur.unsynced || !SB.connected) {
+      toast('결재 항목을 삭제했어요 · 이 기기에만', 2800);
+      return;
+    }
+    taskWrite(sbDelete('office_tasks', cur.id)).then(function () {
+      /* 지운 뒤에 들어온 조회가 되살리지 않도록 시각을 남깁니다(taskGone 과 함께). */
+      lastTaskWriteAt = Date.now();
+      toast('결재 항목을 삭제했어요', 2600);
+      pullTasks().catch(function () {});
+    }).catch(function () {
+      restore('서버 삭제 실패 · 연결을 확인해 주세요');
     });
   }
 
@@ -3993,7 +4037,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v52';
+  var APP_VERSION = 'v53';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -4510,6 +4554,34 @@
     loading: false, pulled: false, opened: null, seq: 0
   };
 
+  /* v53 — 자료실 항목별 삭제.
+     지운 자료의 id 를 이 기기(localStorage)에 영구로 남겨, 새로고침·재접속해도 다시 뜨지 않게 합니다.
+     (정적 목록은 app.js 안에 있어서 서버에서 지울 수 없습니다 · DB office_deliverables 행은 DELETE 도 함께 보냅니다) */
+  var DL_HIDE_KEY = 'jju_office_hidden_deliverables_v1';
+  var DL_HIDDEN = {};
+
+  function dlLoadHidden() {
+    DL_HIDDEN = {};
+    try {
+      var raw = localStorage.getItem(DL_HIDE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) {
+        arr.forEach(function (id) { if (id) DL_HIDDEN[String(id)] = 1; });
+      }
+    } catch (e) { DL_HIDDEN = {}; }
+    return DL_HIDDEN;
+  }
+
+  function dlSaveHidden() {
+    try { localStorage.setItem(DL_HIDE_KEY, JSON.stringify(Object.keys(DL_HIDDEN))); } catch (e) { /* ignore */ }
+  }
+
+  function dlIsHidden(it) { return !!(it && DL_HIDDEN[String(it.id)]); }
+
+  function dlVisible(list) {
+    return (Array.isArray(list) ? list : []).filter(function (it) { return !dlIsHidden(it); });
+  }
+
   function dlKind(k) { return DL_KIND[k] || { label: String(k || '').toUpperCase(), ico: '📎' }; }
 
   function dlHref(it) { return (it && (it.file || it.url)) || '#'; }
@@ -4665,8 +4737,79 @@
     body.appendChild(foot);
     btn.appendChild(thumb);
     btn.appendChild(body);
+
+    /* v53 — 항목별 삭제 버튼(카드 오른쪽 위). 카드(button) 안에 넣을 수 없어 옆에 얹습니다. */
+    li.className = 'dl-cell';
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'dl-del';
+    del.setAttribute('data-dl-del', it.id);
+    del.setAttribute('aria-label', it.title + ' 삭제');
+    del.title = '자료실에서 삭제';
+    del.innerHTML = '<span aria-hidden="true">🗑️</span><span class="dl-del-txt">삭제</span>';
+
     li.appendChild(btn);
+    li.appendChild(del);
     return li;
+  }
+
+  /* 두 번 눌러 확인 — 첫 누름이면 '정말 삭제?'로 바뀌고 4초 뒤 원래대로 돌아갑니다. */
+  function armDelete(btn, label, run) {
+    if (!btn) return;
+    if (btn.getAttribute('data-armed') === '1') {
+      if (btn._armTimer) { clearTimeout(btn._armTimer); btn._armTimer = null; }
+      btn.removeAttribute('data-armed');
+      run();
+      return;
+    }
+    btn.setAttribute('data-armed', '1');
+    var txt = btn.querySelector('.dl-del-txt') || btn.querySelector('.apv-del-txt');
+    if (txt) txt.textContent = '정말 삭제?';
+    btn.setAttribute('aria-label', label + ' — 한 번 더 누르면 지웁니다');
+    if (btn._armTimer) clearTimeout(btn._armTimer);
+    btn._armTimer = setTimeout(function () {
+      btn._armTimer = null;
+      if (!btn.isConnected) return;
+      btn.removeAttribute('data-armed');
+      if (txt) txt.textContent = '삭제';
+      btn.setAttribute('aria-label', label + ' 삭제');
+    }, 4000);
+  }
+
+  /* 자료실 항목 삭제 — 이 기기 숨김 ID 로 영구 기록하고, 서버(office_deliverables) 항목이면 DELETE 도 보냅니다.
+     테이블이 없거나(404) 오프라인이면 로컬 숨김만 남깁니다. */
+  function removeDeliverable(it) {
+    if (!it) return;
+    var id = String(it.id);
+    var raw = (it.server && id.indexOf('sb-') === 0) ? id.slice(3) : '';
+
+    function hideLocal() {
+      DL_HIDDEN[id] = 1;
+      dlSaveHidden();
+      DL.items = DL.items.filter(function (x) { return String(x.id) !== id; });
+      if (DL.opened && String(DL.opened.id) === id) closeDeliverable();
+      renderDeliverables();
+    }
+
+    if (!raw || !SB.connected) {
+      hideLocal();
+      toast(raw ? '자료실에서 삭제했어요 · 이 기기에만' : '자료실에서 삭제했어요 · 새로고침해도 다시 뜨지 않습니다', 3000);
+      return;
+    }
+
+    sbRequest('/rest/v1/office_deliverables?id=eq.' + encodeURIComponent(raw), { method: 'DELETE' })
+      .then(function () {
+        hideLocal();
+        toast('자료실에서 삭제했어요 · 서버에서도 지웠습니다', 3000);
+      })
+      .catch(function (e) {
+        if (e && e.status === 404) {
+          hideLocal();
+          toast('자료실에서 삭제했어요 · 이 기기에 남겨 다시 뜨지 않습니다', 3000);
+          return;
+        }
+        toast('서버 삭제 실패 · 연결을 확인해 주세요', 3200);
+      });
   }
 
   function setDlSource(kind, label) {
@@ -4715,7 +4858,7 @@
       if (extra.some(function (s) { return s.id === it.id; })) return;
       extra.push(it);
     });
-    DL.items = extra.length ? DL_SEED.concat(extra) : DL_SEED.slice();
+    DL.items = dlVisible(extra.length ? DL_SEED.concat(extra) : DL_SEED.slice());
     return extra.length;
   }
 
@@ -5395,6 +5538,13 @@
         if (!t) return;
         var dec = e.target.closest('[data-apv-decide]');
         if (dec) { decideApproval(t, dec.getAttribute('data-apv-decide')); return; }
+        /* v53 — 삭제는 다른 동작보다 먼저: 두 번 눌러 확인 */
+        var delBtn = e.target.closest('[data-apv-del]');
+        if (delBtn) {
+          var ap = apvParse(t.title);
+          armDelete(delBtn, ap ? ap.title : String(t.title || ''), function () { deleteApproval(t); });
+          return;
+        }
         if (e.target.closest('[data-apv-reopen]')) reopenApproval(t);
       });
     });
@@ -5637,6 +5787,19 @@
     }
     if (el.dlGrid) {
       el.dlGrid.addEventListener('click', function (e) {
+        /* v53 — 삭제 버튼은 카드 열기보다 먼저 처리합니다(2단계 확인). */
+        var delBtn = e.target && e.target.closest ? e.target.closest('[data-dl-del]') : null;
+        if (delBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          var delId = delBtn.getAttribute('data-dl-del');
+          var target = null;
+          for (var j = 0; j < DL.items.length; j++) {
+            if (String(DL.items[j].id) === delId) { target = DL.items[j]; break; }
+          }
+          if (target) armDelete(delBtn, target.title, function () { removeDeliverable(target); });
+          return;
+        }
         var card = e.target.closest('[data-dl-id]');
         if (!card) return;
         var id = card.getAttribute('data-dl-id');
@@ -5843,6 +6006,9 @@
     if (!had) seed();
     DL.cat = state.dlCat || 'all';
     DL.sort = state.dlSort === 'name' ? 'name' : 'new';
+    /* v53 — 이 기기에서 지운 자료실 항목을 먼저 걷어 냈습니다(새로고침·재접속 유지). */
+    dlLoadHidden();
+    DL.items = dlVisible(DL.items);
     if (!state.tasks.length) state.tasks = seedTasks();
     applyTheme(state.theme);
     el.todayLabel.textContent = koDate();

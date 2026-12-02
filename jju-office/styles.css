@@ -1750,14 +1750,15 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 .map-summary {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;          /* v53 — 한 줄 고정 해제(넘치면 다음 줄로) */
   gap: 5px;
-  padding: 9px 13px;
+  row-gap: 3px;             /* v53 — 줄이 바뀌어도 항목끼리 붙지 않게 */
+  padding: 9px 17px;        /* v53 — 좌우 여백을 알약 곡률보다 넉넉히 */
   margin-bottom: 8px;
   border-radius: 999px;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
+  white-space: normal;      /* v53 — 잘림 대신 줄바꿈 */
+  overflow: visible;        /* v53 — 박스 밖으로 잘라 내지 않음 */
   background: var(--card);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
@@ -1772,6 +1773,9 @@ html[data-theme="dark"] .kw-core { color: var(--gold); }
 .map-summary-live { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); }
 .map-summary-live .live-dot { width: 6px; height: 6px; box-shadow: 0 0 0 2px rgba(63, 138, 91, .16); }
 .map-summary-hint { color: var(--muted); font-weight: 600; }
+/* v53 — 요약줄 항목은 어떤 폭에서도 눌리지 않습니다.
+   (flex-shrink 로 줄어들면 nowrap 글자가 박스 밖으로 삐져나와 잘렸습니다) */
+.map-summary > * { flex: 0 0 auto; white-space: nowrap; }
 
 /* v50 — 무대 카드는 액자 없이 사진이 카드 자체를 꽉 처지게(여백 0). */
 .map-card {
@@ -4614,4 +4618,83 @@ body.has-update .topbar { padding-top: 12px; }
   .app.pc-split-map #view-map .map-stat-status { display: block; }
   .app.pc-split-map #view-map .map-stat-top { flex-direction: row; align-items: baseline; gap: 4px; }
   .app.pc-split-map #view-map .map-stat-top i { font-size: 9.5px; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   ✂️ v53 — ① 자료실·결재함 항목별 삭제 버튼  ② 오피스 맵 요약줄 넘침 수정
+   ────────────────────────────────────────────────────────────────────────
+   · 요약줄(.map-summary)은 flex-wrap 으로 두고 항목을 절대 눌리지 않게 했습니다.
+     기존: flex-wrap:nowrap + white-space:nowrap + overflow:hidden 이라
+     PC 폭에서 '🏢 제이엔티인터내셔날 타워' 와 오른쪽 안내가 알약 밖으로 잘렸습니다.
+     이제 한 줄에 다 들어가지 않으면 다음 줄로 넘어가고, 잘라 내지 않습니다.
+   · 좌우 여백을 알약 곡률(높이의 절반)보다 크게 잡아 글자가 둥근 끝에 닿지 않습니다.
+   · 모바일(≤759px)은 v52 수치(11px 여백)를 그대로 둡니다.
+   ════════════════════════════════════════════════════════════════════════ */
+#view-map .map-summary { flex-wrap: wrap; row-gap: 3px; white-space: normal; overflow: visible; }
+#view-map .map-summary > * { flex: 0 0 auto; white-space: nowrap; }
+#view-map .map-summary-hint { margin-left: auto; }
+
+@media (min-width: 760px) {
+  #view-map .map-summary,
+  .app.pc-split #view-map .map-summary,
+  .app.pc-split-map #view-map .map-summary { padding-left: 17px; padding-right: 17px; }
+}
+
+/* ---------- ① 자료실 카드 삭제 버튼 ---------- */
+.dl-cell { position: relative; }
+.dl-cell .dl-card { padding-right: 52px; }
+.dl-del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-sizing: border-box;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 252, 247, .94);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.dl-del .dl-del-txt { display: none; font-size: 11px; letter-spacing: -.2px; }
+.dl-del:hover, .dl-del:focus-visible { color: var(--danger); border-color: rgba(160, 58, 42, .45); background: #fff; }
+.dl-del[data-armed="1"] { padding: 0 10px; background: rgba(160, 58, 42, .13); border-color: rgba(160, 58, 42, .55); color: #8F3A2C; }
+.dl-del[data-armed="1"] .dl-del-txt { display: inline; }
+html[data-theme="dark"] .dl-del { background: rgba(40, 32, 24, .94); border-color: rgba(255, 244, 228, .16); color: #C9B79F; }
+html[data-theme="dark"] .dl-del:hover, html[data-theme="dark"] .dl-del:focus-visible { background: #2E241A; color: var(--danger); }
+html[data-theme="dark"] .dl-del[data-armed="1"] { background: rgba(224, 133, 115, .18); border-color: rgba(224, 133, 115, .55); color: #E9A190; }
+
+/* ---------- ① 결재함 행 삭제 버튼 ---------- */
+.apv-btn.del {
+  flex: 0 0 auto;
+  min-width: 70px;
+  padding: 9px 12px;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+.apv-btn.del:hover, .apv-btn.del:focus-visible { color: var(--danger); border-color: rgba(160, 58, 42, .45); }
+.apv-btn.del[data-armed="1"] {
+  background: rgba(160, 58, 42, .13);
+  border-color: rgba(160, 58, 42, .55);
+  color: #8F3A2C;
+}
+html[data-theme="dark"] .apv-btn.del[data-armed="1"] { background: rgba(224, 133, 115, .18); border-color: rgba(224, 133, 115, .55); color: #E9A190; }
+
+@media (max-width: 759px) {
+  /* 폰에서는 삭제 버튼을 손가락에 맞게 조금 더 키웁니다(터치 영역 44px). */
+  .dl-del { min-width: 44px; height: 44px; font-size: 17px; }
+  .dl-cell .dl-card { padding-right: 58px; }
 }
