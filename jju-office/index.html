@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=46">
+<link rel="stylesheet" href="styles.css?v=47">
 </head>
 <body>
 <div class="app" id="app">
@@ -411,6 +411,20 @@
 
     <!-- ============ ✍️ 블로그 ============ -->
     <section class="view" id="view-blog" aria-label="블로그">
+      <!-- v56 — 블로그 RSS 카드: office_tasks 의 __BLOG_SNAPSHOT__ 스냅샷으로 채웁니다 -->
+      <div class="card blog-rss" id="blogRss">
+        <div class="card-head">
+          <h3>📡 블로그 RSS</h3>
+          <span class="yt-head-right">
+            <span class="chip chip-soft" id="blogSnapChip">스냅샷 확인 중</span>
+            <button class="link-btn" type="button" id="blogRefresh">새로고침</button>
+          </span>
+        </div>
+        <p class="blog-rss-line" id="blogSnapLine">네이버·티스토리·워드프레스 블로그의 RSS 주소를 본부가 모아 두면 이 자리에 최신 글과 마지막 발행일이 자동으로 표시됩니다.</p>
+        <div class="blog-snap" id="blogSnapBody"></div>
+        <p class="yt-note" id="blogSnapNote"></p>
+      </div>
+
       <div class="card blog-hero">
         <p class="eyebrow">네이버 블로그 SEO · 도매에빠지다</p>
         <h2>도매에빠지다<br>사업자 셀러 유입</h2>
@@ -839,6 +853,6 @@
   };
 })();
 </script>
-<script src="app.js?v=55" defer></script>
+<script src="app.js?v=56" defer></script>
 </body>
 </html>

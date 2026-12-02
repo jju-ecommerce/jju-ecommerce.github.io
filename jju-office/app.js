@@ -297,7 +297,7 @@
       state.theme = s.theme === 'dark' ? 'dark' : 'light';
       state.room = ROOMS[s.room] ? s.room : 'grand';
       state.messages = Array.isArray(s.messages) ? s.messages : [];
-      state.tasks = (Array.isArray(s.tasks) ? s.tasks : []).filter(function (t) { return !isYtRow(t); }).map(function (t) {
+      state.tasks = (Array.isArray(s.tasks) ? s.tasks : []).filter(function (t) { return !isSnapshotRow(t); }).map(function (t) {
         return {
           id: (t && t.id) || uid(),
           title: String((t && t.title) || ''),
@@ -508,6 +508,11 @@
     if (name === 'youtube') {
       renderYt();
       if (SB.connected) pullYtSnapshot().catch(function () {});
+    }
+    if (name === 'blog') {
+      /* v56 — 블로그 RSS 카드(본부 스냅샷)도 탭을 열 때 새로 받아 옵니다. */
+      renderBlogSnap();
+      if (SB.connected) pullBlogSnapshot().catch(function () {});
     }
     if (name === 'approval') {
       renderApprovals();
@@ -2031,8 +2036,9 @@
 
     var f = state.taskFilter || 'all';
     /* v48: [결재] 접두어가 붙은 행은 결재함 몫이라 할 일 목록에서 뺍니다.
-       v55: 유튜브 스냅샷(__YT_SNAPSHOT__) 행은 채널 분석 카드 몫이라 마찬가지로 뺍니다. */
-    var plain = state.tasks.filter(function (t) { return !apvParse(t.title) && !isYtRow(t); });
+       v55: 유튜브 스냅샷(__YT_SNAPSHOT__) 행은 채널 분석 카드 몫이라 마찬가지로 뺍니다.
+       v56: 블로그 스냅샷(__BLOG_SNAPSHOT__) 행도 블로그 RSS 카드 몫이라 함께 뺍니다. */
+    var plain = state.tasks.filter(function (t) { return !apvParse(t.title) && !isSnapshotRow(t); });
     var openAll = plain.filter(function (t) { return !t.done; });
     var doneAll = plain.filter(function (t) { return t.done; });
     var open = openAll.filter(function (t) { return taskMatchesFilter(t, f); }).sort(byDueThenCreated);
@@ -2220,10 +2226,11 @@
     Object.keys(taskGone).forEach(function (id) {
       if (now - taskGone[id] > 20000) delete taskGone[id];
     });
-    /* v55 — 유튜브 스냅샷 행은 할 일·결재함·대시보드 어디에도 넣지 않고
-       채널 분석 쪽으로만 넘깁니다(목록·집계 오염 방지). */
+    /* v55~ — 유튜브·블로그 스냅샷 행은 할 일·결재함·대시보드 어디에도 넣지 않고
+       각 카드 쪽으로만 넘깁니다(목록·집계 오염 방지). */
     ytIngest(rows);
-    var list = rows.filter(function (r) { return !taskGone[r.id] && !isYtRow(r); }).map(taskFromRow);
+    blogIngest(rows);
+    var list = rows.filter(function (r) { return !taskGone[r.id] && !isSnapshotRow(r); }).map(taskFromRow);
     state.tasks.forEach(function (t) {
       if (!t.unsynced) return;
       var dup = list.some(function (x) { return x.id === t.id; });
@@ -2246,9 +2253,10 @@
     var askedAt = Date.now();
     var cols = 'id,title,owner,done,due_date,created_at,updated_at';
     var base = '/rest/v1/office_tasks?select=' + cols + '&order=created_at.asc&limit=500';
-    /* v55 — 유튜브 스냅샷 행은 title 에 JSON 을 담을 수 있어 6초마다 같이 받으면 통신량이 커집니다.
-       서버에서 먼저 걸러 받고, 서버가 이 문법을 모르면(400) 필터 없이 한 번 더 받습니다. */
-    var filtered = base + '&title=not.like.' + encodeURIComponent(YT_MARK + '*');
+    /* v55~ — 유튜브·블로그 스냅샷 행은 title 에 JSON 을 담고 있어 6초마다 같이 받으면 통신량이 커집니다.
+       서버에서 두 종류를 먼저 걸러 받고, 서버가 이 문법을 모르면(400) 필터 없이 한 번 더 받습니다. */
+    var filtered = base + '&title=not.like.' + encodeURIComponent(YT_MARK + '*') +
+      '&title=not.like.' + encodeURIComponent(BLOG_MARK + '*');
     return sbRequest(filtered).catch(function () { return sbRequest(base); })
       .then(function (rows) {
         if (!Array.isArray(rows)) return false;
@@ -2267,9 +2275,10 @@
        · 레거시 호환: title 이 정확히 '__YT_SNAPSHOT__' 이고 JSON 이 detail 등 다른 칸에 있는 경우도 읽습니다.
        · 키 이름이 조금 달라도(subscribers/subscriberCount/구독자 …) 받아들이도록 별칭으로 파싱합니다.
        · 스냅샷이 없거나 일부 칸이 비어 있어도 화면이 깨지지 않도록 모두 '—' 폴백을 둡니다.
-     이 행은 할 일·결재함·대시보드 집계에서 모두 제외합니다(isYtRow). */
+     이 행은 할 일·결재함·대시보드 집계에서 모두 제외합니다(v56 부터 isSnapshotRow 로 함께 판별). */
 
   var YT_MARK = '__YT_SNAPSHOT__';
+  var BLOG_MARK = '__BLOG_SNAPSHOT__';   /* v56 — 블로그 RSS 스냅샷 행(같은 office_tasks 테이블) */
   var YT_LS = 'jju-office-yt-snapshot-v1';
   var YT = {
     data: null,        /* 정규화된 분석 값 */
@@ -2284,6 +2293,13 @@
   /* title 이 '__YT_SNAPSHOT__' 로 시작하면(또는 그 문자열을 품으면) 스냅샷 행 */
   function isYtRow(row) {
     return String((row && row.title) || '').indexOf(YT_MARK) !== -1;
+  }
+
+  /* v56 — 집계 제외 판별은 유튜브·블로그 스냅샷을 한 번에 봅니다(공통 헬퍼).
+     이 두 행은 할 일·결재함·대시보드·PC 사이드 어디에도 넣지 않습니다. */
+  function isSnapshotRow(row) {
+    var t = String((row && row.title) || '');
+    return t.indexOf(YT_MARK) !== -1 || t.indexOf(BLOG_MARK) !== -1;
   }
 
   /* 행 어디에 담겨 있어도 JSON 을 찾아냅니다(칸이 늘어나도 그대로 동작). */
@@ -2826,6 +2842,533 @@
     }
   }
 
+  /* ---------------- ✍️ 블로그 RSS 스냅샷 (v56) ----------------
+     본부가 office_tasks 에 남기는 블로그 RSS 수집 결과를 읽어 #view-blog 맨 위에 그립니다.
+     새 테이블·DDL 없이 기존 테이블만 씁니다(유튜브 __YT_SNAPSHOT__ 과 같은 패턴).
+       · 저장 형식: title = '__BLOG_SNAPSHOT__:' + JSON.stringify(snapshot)
+       · 스냅샷: { updated_at, blogs: [ { id, name, platform('naver'|'tistory'|'wordpress'|'etc'),
+                    rss_url, blog_url, latest_post_at, days_since_latest('D+0'…), post_count,
+                    posts: [ { title, link, pub_date, category, summary } ] } ] }
+       · blogs 배열 없이 posts 만 있는 단일 블로그 루트도 그대로 받아들입니다(폴백 파싱).
+       · RSS 에는 조회수·방문자가 없으므로 그 값은 표시하지 않습니다.
+     이 행은 할 일·결재함·대시보드 집계에서 모두 제외합니다(isSnapshotRow). */
+
+  var BLOG_LS = 'jju-office-blog-snapshot-v1';
+  var BLOG = {
+    data: null,        /* 정규화된 블로그·글 목록 */
+    raw: null,         /* 스냅샷 원본 JSON(기기 저장용) */
+    stamp: '',         /* 스냅샷 기준 시각 */
+    source: 'none',    /* none | server | cache */
+    error: '',
+    _sig: ''
+  };
+  var BLOG_PLATFORM = {
+    naver: { key: 'naver', label: '네이버' },
+    tistory: { key: 'tistory', label: '티스토리' },
+    wordpress: { key: 'wordpress', label: '워드프레스' },
+    etc: { key: 'etc', label: '기타' }
+  };
+
+  function isBlogRow(row) {
+    return String((row && row.title) || '').indexOf(BLOG_MARK) !== -1;
+  }
+
+  /* 행 어디에 담겨 있어도 JSON 을 찾아냅니다(칸이 늘어나도 그대로 동작). */
+  function blogJsonFrom(row) {
+    if (!row || typeof row !== 'object') return null;
+    var keys = ['detail', 'payload', 'snapshot', 'data', 'meta', 'json', 'value', 'body', 'content', 'note', 'description', 'extra', 'due_date'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = row[keys[i]];
+      if (v === null || v === undefined || v === '') continue;
+      if (typeof v === 'object') return v;
+      var s = String(v).trim();
+      if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+        try { return JSON.parse(s); } catch (e) { /* 다음 칸 */ }
+      }
+    }
+    var t = String(row.title || '');
+    var at = t.indexOf(BLOG_MARK);
+    if (at >= 0) {
+      var rest = t.slice(at + BLOG_MARK.length).replace(/^\s*[:=]?\s*/, '').trim();
+      if (rest.charAt(0) === '{' || rest.charAt(0) === '[') {
+        try { return JSON.parse(rest); } catch (e) { /* JSON 아님 */ }
+      }
+    }
+    return null;
+  }
+
+  /* RSS description 에 섞인 태그·엔티티를 걷어 내고 한 줄로 */
+  function blogClean(v) {
+    if (v === null || v === undefined) return '';
+    var s = String(v);
+    s = s.replace(/<[^>]*>/g, ' ');
+    s = s.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#0?39;/g, "'").replace(/&apos;/gi, "'");
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  /* 플랫폼 배지 — 값이 없거나 낯설면 주소로 판별, 그래도 모르면 '기타' */
+  function blogPlatform(v, rssUrl, blogUrl) {
+    var hay = (String(v || '') + ' ' + String(rssUrl || '') + ' ' + String(blogUrl || '')).toLowerCase();
+    if (/naver|네이버|rss\.blog\.naver/.test(hay)) return BLOG_PLATFORM.naver;
+    if (/tistory|티스토리/.test(hay)) return BLOG_PLATFORM.tistory;
+    if (/wordpress|워드프레스|wp\.com/.test(hay)) return BLOG_PLATFORM.wordpress;
+    return BLOG_PLATFORM.etc;
+  }
+
+  /* RSS 주소에서 블로그 홈 주소를 추정합니다(스냅샷에 blog_url 이 없을 때만). */
+  function blogUrlFromRss(rss) {
+    var s = String(rss || '').trim();
+    if (!s) return '';
+    var m = s.match(/^https?:\/\/rss\.blog\.naver\.com\/([^\/?#]+)/i);
+    if (m) return 'https://blog.naver.com/' + m[1].replace(/\.(xml|rss|json)$/i, '');
+    m = s.match(/^https?:\/\/([^\/]+\.tistory\.com)\/(rss|feed)/i);
+    if (m) return 'https://' + m[1];
+    return s.replace(/\/(rss|feed|atom)(\.xml)?\/?$/i, '').replace(/\/$/, '');
+  }
+
+  /* 달력일 기준 며칠 전인지 · 'D+0' 표기 */
+  function blogDayDiff(date, now) {
+    if (!date || isNaN(date.getTime())) return null;
+    now = now || new Date();
+    var a = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    var b = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var d = Math.round((b - a) / 86400000);
+    return isFinite(d) ? d : null;
+  }
+
+  function blogDaysLabel(v, date, now) {
+    var s = String(v === null || v === undefined ? '' : v).trim();
+    var m = s.match(/^D\s*\+\s*([0-9]+)$/i);
+    if (m) return 'D+' + m[1];
+    var n = null;
+    if (/^[0-9]+$/.test(s)) n = parseInt(s, 10);
+    if (n === null) n = blogDayDiff(date, now);
+    if (n === null || !isFinite(n)) return '';
+    if (n < 0) n = 0;
+    return 'D+' + n;
+  }
+
+  function blogShortDate(d) {
+    if (!d || isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '.' + pad2(d.getDate());
+  }
+
+  function blogStamp(d) {
+    if (!d || isNaN(d.getTime())) return '';
+    return (d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  /* 글 한 건 — 제목·원문 링크·발행일·카테고리·요약 */
+  function blogPostItem(v, i, now) {
+    if (!v || typeof v !== 'object') return null;
+    var title = blogClean(ytPick(v, ['title', 'name', '제목']));
+    var link = ytPick(v, ['link', 'url', 'guid', 'permalink', 'href', '주소']);
+    if (link && typeof link === 'object') link = ytPick(link, ['text', 'href', 'url', '#text']);
+    var pubRaw = ytPick(v, ['pub_date', 'pubDate', 'pubdate', 'published_at', 'publishedAt', 'published',
+      'date', 'updated', 'updated_at', '발행일', '작성일']);
+    var date = ytDate(pubRaw, now);
+    var cat = ytPick(v, ['category', 'categories', 'cat', 'tags', '분류', '카테고리']);
+    if (Array.isArray(cat)) cat = cat.filter(function (c) { return c !== null && c !== undefined && c !== ''; }).join(' · ');
+    var summary = blogClean(ytPick(v, ['summary', 'description', 'desc', 'excerpt', 'content', '요약']));
+    if (summary.length > 160) summary = summary.slice(0, 160).replace(/\s+\S*$/, '') + '…';
+    return {
+      title: title || ('글 ' + (i + 1)),
+      link: link ? String(link) : '',
+      date: date || null,
+      pubText: (pubRaw && !date) ? String(pubRaw) : '',
+      category: blogClean(cat).slice(0, 40),
+      summary: summary
+    };
+  }
+
+  /* 블로그 한 곳 정리 */
+  function blogOne(v, i, now) {
+    if (!v || typeof v !== 'object') return null;
+    var rawPosts = ytPick(v, ['posts', 'post_list', 'postList', 'latest_posts', 'latestPosts', 'items', 'articles', 'entries']);
+    if (!Array.isArray(rawPosts)) {
+      var wrap = rawPosts && typeof rawPosts === 'object' ? ytPick(rawPosts, ['items', 'list', 'posts']) : null;
+      rawPosts = Array.isArray(wrap) ? wrap : [];
+    }
+    var posts = rawPosts.map(function (p, j) { return blogPostItem(p, j, now); }).filter(function (p) { return !!p; });
+    posts.sort(function (a, b) { return (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0); });
+
+    var name = blogClean(ytPick(v, ['name', 'blog_name', 'blogName', 'blog', '별칭']));
+    var rssUrl = ytPick(v, ['rss_url', 'rssUrl', 'rss', 'feed', 'feed_url', 'feedUrl']);
+    var blogUrl = ytPick(v, ['blog_url', 'blogUrl', 'home', 'homepage', 'url', 'link', 'site']);
+    var id = ytPick(v, ['id', 'blog_id', 'blogId', 'key', 'slug']);
+    if (!blogUrl && rssUrl) blogUrl = blogUrlFromRss(rssUrl);
+
+    var latestRaw = ytPick(v, ['latest_post_at', 'latestPostAt', 'latest_post_date', 'latestPostDate',
+      'last_post_at', 'lastPostAt', 'latest', '최근발행']);
+    var latestDate = ytDate(latestRaw, now);
+    if (!latestDate && posts.length) latestDate = posts[0].date;
+
+    var count = ytNum(ytPick(v, ['post_count', 'postCount', 'received_count', 'receivedCount', 'count', 'total', '글수']));
+    if (count === null) count = posts.length;
+
+    return {
+      id: id ? String(id) : ('blog-' + (i + 1)),
+      name: name || ('블로그 ' + (i + 1)),
+      platform: blogPlatform(ytPick(v, ['platform', 'type', 'service', 'kind']), rssUrl, blogUrl),
+      rssUrl: rssUrl ? String(rssUrl) : '',
+      blogUrl: blogUrl ? String(blogUrl) : '',
+      latestDate: latestDate || null,
+      latestText: (latestRaw && !latestDate) ? String(latestRaw) : '',
+      days: blogDaysLabel(ytPick(v, ['days_since_latest', 'daysSinceLatest', 'days', 'gap']), latestDate, now),
+      count: count,
+      posts: posts
+    };
+  }
+
+  /* 어떤 모양의 JSON 이 와도 화면이 쓰는 한 모양으로 정리합니다. */
+  function blogNormalize(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var now = new Date();
+    var root = raw;
+    var list = null;
+
+    if (Array.isArray(root)) {
+      list = root;
+    } else {
+      var b = ytPick(root, ['blogs', 'sites', 'channels', 'list', 'blog_list']);
+      if (Array.isArray(b)) list = b;
+      else if (b && typeof b === 'object') {
+        /* { id: {…} } 형태도 받아들입니다 */
+        list = Object.keys(b).map(function (k) {
+          var v = b[k];
+          if (!v || typeof v !== 'object') return null;
+          var c = {};
+          Object.keys(v).forEach(function (kk) { c[kk] = v[kk]; });
+          if (!c.id) c.id = k;
+          if (!c.name && !c.blog_name) c.name = k;
+          return c;
+        }).filter(function (x) { return !!x; });
+      }
+    }
+
+    /* 단일 블로그 루트 폴백 — 루트 자체가 한 블로그(posts 를 바로 들고 있음) */
+    if (!Array.isArray(list) || !list.length) {
+      var rootPosts = ytPick(root, ['posts', 'post_list', 'postList', 'latest_posts', 'latestPosts', 'items', 'articles', 'entries']);
+      if (Array.isArray(rootPosts)) list = [root];
+      else list = [];
+    }
+
+    var blogs = list.map(function (v, i) { return blogOne(v, i, now); }).filter(function (v) { return !!v; });
+    if (!blogs.length) return null;
+
+    /* 글 전체 — 최신순 · 같은 링크는 한 번만 */
+    var posts = [];
+    blogs.forEach(function (bg) { bg.posts.forEach(function (p) { posts.push(p); }); });
+    posts.sort(function (a, b2) { return (b2.date ? b2.date.getTime() : 0) - (a.date ? a.date.getTime() : 0); });
+    var seen = {};
+    posts = posts.filter(function (p) {
+      if (!p.link) return true;
+      if (seen[p.link]) return false;
+      seen[p.link] = 1;
+      return true;
+    });
+
+    /* 가장 최근 발행 — 블로그 중 가장 최근 날짜 */
+    var latestDate = null;
+    blogs.forEach(function (bg) {
+      if (bg.latestDate && (!latestDate || bg.latestDate.getTime() > latestDate.getTime())) latestDate = bg.latestDate;
+    });
+    var latestDays = blogs.reduce(function (acc, bg) {
+      if (!bg.days) return acc;
+      if (!acc) return bg.days;
+      var a = parseInt(acc.replace(/[^0-9]/g, ''), 10);
+      var b3 = parseInt(bg.days.replace(/[^0-9]/g, ''), 10);
+      return (isFinite(b3) && b3 < a) ? bg.days : acc;
+    }, '');
+
+    var capturedRaw = ytPick(root, ['updated_at', 'updatedAt', 'captured_at', 'capturedAt', 'snapshot_at',
+      'snapshotAt', 'generated_at', 'generatedAt', 'measured_at', 'measuredAt', 'timestamp', 'at', 'date']);
+    var capturedAt = ytDate(capturedRaw, now);
+
+    return {
+      blogs: blogs,
+      posts: posts,
+      postTotal: posts.length,
+      latestDate: latestDate,
+      latestDays: latestDays,
+      capturedAt: capturedAt || null,
+      capturedText: (capturedRaw && !capturedAt) ? String(capturedRaw) : ''
+    };
+  }
+
+  function blogLoadCache() {
+    try {
+      var s = JSON.parse(localStorage.getItem(BLOG_LS) || 'null');
+      return (s && typeof s === 'object') ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function blogSaveCache(raw, stamp) {
+    try {
+      localStorage.setItem(BLOG_LS, JSON.stringify({
+        key: stamp || '', raw: raw || null, savedAt: new Date().toISOString()
+      }));
+    } catch (e) { /* 저장 한도·프라이빗 모드 — 화면은 그대로 둡니다 */ }
+  }
+
+  /* 서버에서 __BLOG_SNAPSHOT__ 행을 찾아 화면 값으로 바꿉니다. */
+  function blogIngest(rows) {
+    var hits = (Array.isArray(rows) ? rows : []).filter(isBlogRow);
+    if (!hits.length) return false;
+    hits.sort(function (a, b) {
+      return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0);
+    });
+    var row = hits[0];
+    var raw = blogJsonFrom(row);
+    if (!raw) { BLOG.error = 'json'; return false; }
+    var data = blogNormalize(raw);
+    if (!data) { BLOG.error = 'shape'; return false; }
+
+    var stamp = data.capturedAt ? data.capturedAt.toISOString() : (row.updated_at || row.created_at || '');
+    var sig = JSON.stringify([stamp, data.blogs.map(function (b) {
+      return [b.id, b.name, b.days, b.count, b.blogUrl, b.posts.map(function (p) {
+        return [p.title, p.link, p.category, p.date ? p.date.toISOString() : ''];
+      })];
+    })]);
+    var same = (BLOG.source === 'server' && BLOG._sig === sig && BLOG.stamp === stamp);
+    BLOG.data = data; BLOG.raw = raw; BLOG.stamp = stamp; BLOG.source = 'server'; BLOG.error = ''; BLOG._sig = sig;
+    blogSaveCache(raw, stamp);
+    if (!same) renderBlogSnap();
+    return true;
+  }
+
+  function blogFromCache() {
+    if (BLOG.source === 'server' && BLOG.data) return true;   /* 서버 값이 더 최신 */
+    var s = blogLoadCache();
+    if (!s || !s.raw) return false;
+    var data = blogNormalize(s.raw);
+    if (!data) return false;
+    BLOG.data = data; BLOG.raw = s.raw; BLOG.stamp = s.key || ''; BLOG.source = 'cache';
+    return true;
+  }
+
+  /* 블로그 RSS 카드만 새로 받기(할 일 조회와 별개, 블로그 탭을 열 때·새로고침 버튼). */
+  function pullBlogSnapshot() {
+    if (!SB.connected) return Promise.resolve(false);
+    var cols = 'id,title,updated_at,created_at';
+    var path = '/rest/v1/office_tasks?select=' + cols +
+      '&title=like.' + encodeURIComponent(BLOG_MARK + '*') + '&order=updated_at.desc&limit=5';
+    return sbRequest(path)
+      .catch(function () {
+        /* 이 문법을 모르는 서버면 최근 100행을 받아 이 기기에서 걸러 냅니다. */
+        return sbRequest('/rest/v1/office_tasks?select=*&order=updated_at.desc&limit=100');
+      })
+      .then(function (rows) {
+        if (!Array.isArray(rows)) return false;
+        return blogIngest(rows);
+      });
+  }
+
+  function blogSummaryLine(d) {
+    var bits = [d.blogs.length + '곳 연동'];
+    if (d.latestDays) {
+      bits.push('가장 최근 발행 ' + d.latestDays + (d.latestDate ? ' (' + blogShortDate(d.latestDate) + ')' : ''));
+    }
+    bits.push('최신 글 ' + ytFmt(d.postTotal) + '건');
+    return bits.join(' · ');
+  }
+
+  function blogStatNode(label, value) {
+    var box = document.createElement('div');
+    box.className = 'blog-stat';
+    var b = document.createElement('b');
+    b.textContent = value;
+    b.title = value;
+    var sp = document.createElement('span');
+    sp.textContent = label;
+    box.appendChild(b);
+    box.appendChild(sp);
+    return box;
+  }
+
+  /* 블로그 한 곳 카드 — 플랫폼 배지 · 이름 · 블로그 링크 · 최근 발행/건수 */
+  function blogCardNode(bg) {
+    var card = document.createElement('div');
+    card.className = 'blog-card';
+
+    var top = document.createElement('div');
+    top.className = 'blog-card-top';
+    var badge = document.createElement('span');
+    badge.className = 'blog-plat ' + bg.platform.key;
+    badge.textContent = bg.platform.label;
+    var nm = document.createElement('b');
+    nm.className = 'blog-name';
+    nm.textContent = bg.name;
+    nm.title = bg.name;
+    top.appendChild(badge);
+    top.appendChild(nm);
+    if (bg.blogUrl) {
+      var go = document.createElement('a');
+      go.className = 'blog-go';
+      go.href = bg.blogUrl;
+      go.target = '_blank';
+      go.rel = 'noopener';
+      go.textContent = '블로그 ↗';
+      top.appendChild(go);
+    }
+    card.appendChild(top);
+
+    var meta = document.createElement('div');
+    meta.className = 'blog-card-meta';
+    [
+      '최근 발행 ' + (bg.days || '—'),
+      '최근 글 ' + (bg.latestDate ? blogStamp(bg.latestDate) : (bg.latestText || '—')),
+      '받은 글 ' + ytFmt(bg.count) + '건'
+    ].forEach(function (txt) {
+      var chip = document.createElement('span');
+      chip.className = 'blog-chip';
+      chip.textContent = txt;
+      meta.appendChild(chip);
+    });
+    card.appendChild(meta);
+
+    if (bg.rssUrl) {
+      var rss = document.createElement('p');
+      rss.className = 'blog-rss-url';
+      rss.textContent = bg.rssUrl;
+      rss.title = bg.rssUrl;
+      card.appendChild(rss);
+    }
+    return card;
+  }
+
+  /* 최신 글 목록 — 제목을 누르면 원문이 새 탭으로 열립니다. */
+  function blogPostList(posts) {
+    var wrap = document.createElement('div');
+    wrap.className = 'blog-posts';
+
+    var head = document.createElement('div');
+    head.className = 'blog-posts-head';
+    var hb = document.createElement('b');
+    hb.textContent = '최신 글 ' + ytFmt(posts.length) + '건';
+    var hs = document.createElement('span');
+    hs.textContent = '최신순 · 제목을 누르면 원문이 열립니다';
+    head.appendChild(hb);
+    head.appendChild(hs);
+    wrap.appendChild(head);
+
+    var ol = document.createElement('ol');
+    ol.className = 'blog-post-list';
+    posts.forEach(function (p, i) {
+      var li = document.createElement('li');
+
+      var idx = document.createElement('span');
+      idx.className = 'blog-post-idx';
+      idx.textContent = String(i + 1);
+      li.appendChild(idx);
+
+      var tt = document.createElement('a');
+      tt.className = 'blog-post-title';
+      tt.textContent = p.title;
+      tt.title = p.title;
+      if (p.link) {
+        tt.href = p.link;
+        tt.target = '_blank';
+        tt.rel = 'noopener';
+      } else {
+        tt.className += ' no-link';
+      }
+      li.appendChild(tt);
+
+      if (p.category) {
+        var cat = document.createElement('span');
+        cat.className = 'blog-cat';
+        cat.textContent = p.category;
+        cat.title = p.category;
+        li.appendChild(cat);
+      }
+
+      var dt = p.date ? (p.date.getMonth() + 1) + '/' + pad2(p.date.getDate()) : p.pubText;
+      if (dt) {
+        var when = document.createElement('span');
+        when.className = 'blog-date';
+        when.textContent = dt;
+        if (p.date) when.title = blogStamp(p.date);
+        li.appendChild(when);
+      }
+      ol.appendChild(li);
+    });
+    wrap.appendChild(ol);
+    return wrap;
+  }
+
+  function renderBlogSnap() {
+    if (!el.blogSnapBody) return;
+    var d = BLOG.data;
+    var has = !!(d && d.blogs && d.blogs.length);
+
+    if (el.blogSnapChip) {
+      el.blogSnapChip.textContent = !has ? '스냅샷 대기' : (BLOG.source === 'cache' ? '지난 스냅샷' : '실측 스냅샷');
+      el.blogSnapChip.className = 'chip ' + (!has ? 'chip-soft' : (BLOG.source === 'cache' ? 'chip-warn' : 'chip-ok'));
+    }
+    if (el.blogSnapLine) {
+      el.blogSnapLine.textContent = has
+        ? blogSummaryLine(d)
+        : '네이버·티스토리·워드프레스 블로그의 RSS 주소를 본부가 모아 두면 이 자리에 최신 글과 마지막 발행일이 자동으로 표시됩니다.';
+    }
+
+    el.blogSnapBody.innerHTML = '';
+    if (!has) {
+      var empty = document.createElement('div');
+      empty.className = 'blog-empty';
+      var eb = document.createElement('b');
+      eb.textContent = '아직 블로그 스냅샷이 없습니다';
+      var ep = document.createElement('p');
+      ep.textContent = '본부가 office_tasks 에 __BLOG_SNAPSHOT__ 행을 올리면 연결한 블로그의 최신 글·마지막 발행일이 이 자리에 자동으로 표시됩니다. 아래 원고·키워드·도매몰 디렉토리는 그대로 쓸 수 있습니다.';
+      empty.appendChild(eb);
+      empty.appendChild(ep);
+      el.blogSnapBody.appendChild(empty);
+      if (el.blogSnapNote) {
+        el.blogSnapNote.textContent = SB.connected
+          ? '서버 연결됨 · 블로그 스냅샷을 기다리는 중입니다.'
+          : 'AI 서버를 연결하면 본부가 모은 블로그 RSS 스냅샷을 받아 옵니다.';
+      }
+      return;
+    }
+
+    /* ① 요약 — 연결 블로그 수 · 최근 발행 경과일 · 수집 최신 글 수 · 기준 시각 */
+    var stats = document.createElement('div');
+    stats.className = 'blog-stats';
+    stats.appendChild(blogStatNode('연결 블로그', ytFmt(d.blogs.length) + '곳'));
+    stats.appendChild(blogStatNode('최근 발행', d.latestDays || '—'));
+    stats.appendChild(blogStatNode('수집 최신 글', ytFmt(d.postTotal) + '건'));
+    stats.appendChild(blogStatNode('기준 시각', d.capturedAt ? blogStamp(d.capturedAt) : (d.capturedText || '—')));
+    el.blogSnapBody.appendChild(stats);
+
+    var views = document.createElement('p');
+    views.className = 'blog-views-note';
+    views.textContent = '조회수·방문자는 RSS에 없어서 표시하지 않아요';
+    el.blogSnapBody.appendChild(views);
+
+    /* ② 블로그별 카드 */
+    var cards = document.createElement('div');
+    cards.className = 'blog-cards';
+    d.blogs.forEach(function (bg) { cards.appendChild(blogCardNode(bg)); });
+    el.blogSnapBody.appendChild(cards);
+
+    /* ③ 최신 글 목록 */
+    if (d.posts.length) {
+      el.blogSnapBody.appendChild(blogPostList(d.posts));
+    } else {
+      var noP = document.createElement('p');
+      noP.className = 'yt-meta';
+      noP.textContent = '스냅샷에 글 목록이 아직 없습니다 · 블로그에서 직접 확인해 주세요.';
+      el.blogSnapBody.appendChild(noP);
+    }
+
+    if (el.blogSnapNote) {
+      el.blogSnapNote.textContent = BLOG.source === 'cache'
+        ? '이 기기에 마지막으로 저장된 블로그 스냅샷입니다 · 새로고침하거나 서버가 연결되면 최신값으로 바뀝니다.'
+        : '본부가 office_tasks 에 올린 RSS 수집 스냅샷입니다 · 새로고침을 누르면 바로 다시 받습니다.';
+    }
+  }
+
   /* ---------------- ✅ 결재함 (v48) ----------------
      office_tasks 한 테이블만 씁니다(새 SQL 없음).
        · 대기 안건  : title = '[결재] 안건'      · owner = 'boss'  · done = false
@@ -2850,7 +3393,7 @@
 
   function apvPendingList() {
     return state.tasks.filter(function (t) {
-      if (isYtRow(t)) return false;          /* v55 — 유튜브 스냅샷 행은 결재함 제외 */
+      if (isSnapshotRow(t)) return false;    /* v55~ — 유튜브·블로그 스냅샷 행은 결재함 제외 */
       var p = apvParse(t.title);
       return p && p.state === 'pending';
     }).sort(byCreated);
@@ -2858,7 +3401,7 @@
 
   function apvDoneList() {
     return state.tasks.filter(function (t) {
-      if (isYtRow(t)) return false;          /* v55 — 유튜브 스냅샷 행은 결재함 제외 */
+      if (isSnapshotRow(t)) return false;    /* v55~ — 유튜브·블로그 스냅샷 행은 결재함 제외 */
       var p = apvParse(t.title);
       return p && p.state !== 'pending';
     }).sort(function (a, b) { return byCreated(b, a); });
@@ -4573,6 +5116,7 @@
     renderBlogKeywords();
     renderBlogDirs();
     renderBlogPost();
+    renderBlogSnap();
   }
 
   /* ---------------- supabase ---------------- */
@@ -4694,6 +5238,8 @@
       markRead(state.room, true);
       /* v55 — 유튜브 탭을 보고 있었다면 채널 스냅샷도 한 번 받아 옵니다. */
       if (state.view === 'youtube') pullYtSnapshot().catch(function () {});
+      /* v56 — 블로그 탭을 보고 있었다면 블로그 RSS 스냅샷도 한 번 받아 옵니다. */
+      if (state.view === 'blog') pullBlogSnapshot().catch(function () {});
     }).catch(function (e) {
       setServerState('err', e && e.status === 404
         ? '테이블이 없습니다 · 스키마 SQL을 먼저 실행해 주세요'
@@ -4730,6 +5276,7 @@
     /* 할 일·결재함 탭을 보고 있을 때는 매번, 다른 화면에서는 5번에 한 번(약 30초)만 맞춥니다 */
     if (state.view === 'tasks' || state.view === 'approval' || SB.tick % 5 === 0) pullTasks().catch(function () {});
     if (state.view === 'youtube' && SB.tick % 10 === 0) pullYtSnapshot().catch(function () {});
+    if (state.view === 'blog' && SB.tick % 10 === 0) pullBlogSnapshot().catch(function () {});
     /* 회의실 채팅이 화면에 보일 때만(회의실 탭·PC 2단) 읽음 기록·현황을 맞춥니다(각각 20초에 한 번 이내). */
     if (chatVisible()) {
       markRead(state.room);
@@ -4829,7 +5376,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v55';
+  var APP_VERSION = 'v56';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -6105,7 +6652,7 @@
     }
 
     /* ② 오늘 할 일 — 진행 중인 것 중 마감이 가까운 3건(결재 안건은 결재함 몫이라 뺍니다) */
-    var open = state.tasks.filter(function (t) { return !t.done && !apvParse(t.title) && !isYtRow(t); });
+    var open = state.tasks.filter(function (t) { return !t.done && !apvParse(t.title) && !isSnapshotRow(t); });
     var taskNote = document.getElementById('pcTaskNote');
     if (taskNote) taskNote.textContent = open.length + '건';
     var taskBox = document.getElementById('pcTasks');
@@ -6294,6 +6841,11 @@
     el.ytSourceChip = document.getElementById('ytSourceChip');
     el.ytHandleLine = document.getElementById('ytHandleLine');
     el.ytRefresh = document.getElementById('ytRefresh');
+    el.blogSnapChip = document.getElementById('blogSnapChip');
+    el.blogSnapLine = document.getElementById('blogSnapLine');
+    el.blogSnapBody = document.getElementById('blogSnapBody');
+    el.blogSnapNote = document.getElementById('blogSnapNote');
+    el.blogRefresh = document.getElementById('blogRefresh');
     el.photoDl = document.getElementById('photoDl');
     el.photoClose = document.getElementById('photoClose');
     el.photoCloseBtn = document.getElementById('photoCloseBtn');
@@ -6457,6 +7009,12 @@
       el.ytRefresh.classList.add('is-busy');
       pullYtSnapshot().then(function () { renderYt(); }).catch(function () { renderYt(); })
         .then(function () { el.ytRefresh.classList.remove('is-busy'); });
+    });
+    if (el.blogRefresh) el.blogRefresh.addEventListener('click', function () {
+      if (!SB.connected) { toast('AI 서버를 연결하면 본부 스냅샷을 받아 옵니다', 2400); return; }
+      el.blogRefresh.classList.add('is-busy');
+      pullBlogSnapshot().then(function () { renderBlogSnap(); }).catch(function () { renderBlogSnap(); })
+        .then(function () { el.blogRefresh.classList.remove('is-busy'); });
     });
     if (el.photoModal) {
       el.photoModal.addEventListener('click', function (e) {
@@ -6838,6 +7396,7 @@
     renderTasks();
     ytFromCache();
     renderYt();
+    blogFromCache();
     renderApprovals();
     renderAskList();
     renderCrew();
