@@ -5655,6 +5655,8 @@
        실시간으로 계산합니다.
   ============================================================ */
   var SRC_MARK = '__SOURCING_STATE__';
+  /* 상태 행 id — 모든 기기가 같은 값을 써서 행이 두 개 생기지 않게 합니다. */
+  var SRC_ROW_ID = '5a0c1e58-0000-4000-8000-000000000058';
   var SRC_LS = 'jju-office-sourcing-v1';
   var SRC_ROW_LS = 'jju-office-sourcing-row-v1';
   var SRC_CALC_LS = 'jju-office-sourcing-calc-v1';
@@ -6085,7 +6087,9 @@
         });
     }
 
-    /* 아직 행이 없으면 한 번 찾아보고, 없을 때만 만듭니다(두 기기가 동시에 만들지 않게). */
+    /* 아직 행이 없으면 한 번 찾아보고, 없을 때만 만듭니다.
+       만들 때는 항상 같은 id(SRC_ROW_ID)를 씁니다 — 두 기기가 동시에 처음 눌러도
+       기본키 충돌(409)로 하나만 남고, 진 쪽은 PATCH 로 이어집니다. */
     var find = '/rest/v1/office_tasks?select=id&title=like.' +
       encodeURIComponent(SRC_MARK + '*') + '&limit=1';
     return sbRequest(find).then(function (rows) {
@@ -6096,11 +6100,19 @@
         return sbPatch('office_tasks', hit.id, { title: title, updated_at: new Date().toISOString() });
       }
       return sbInsert('office_tasks', {
-        id: uid(), title: title, owner: 'director', done: true,
+        id: SRC_ROW_ID, title: title, owner: 'director', done: true,
         due_date: null, created_at: new Date().toISOString()
       }).then(function (res) {
         var row = Array.isArray(res) ? res[0] : res;
-        if (row && row.id) { SRC.rowId = row.id; srcSave(); }
+        SRC.rowId = (row && row.id) || SRC_ROW_ID;
+        srcSave();
+      }, function (e) {
+        if (e && e.status === 409) {
+          SRC.rowId = SRC_ROW_ID;
+          srcSave();
+          return sbPatch('office_tasks', SRC_ROW_ID, { title: title, updated_at: new Date().toISOString() });
+        }
+        throw e;
       });
     }).then(function () { return finish(true); }, function () { return finish(false); });
   }
