@@ -5798,8 +5798,13 @@
     h.push('<span class="chip chip-soft">' + srcEsc(it.row) + '</span>');
     if (it.rec) h.push('<span class="chip chip-gold">추천</span>');
     if (it.warn) h.push('<span class="chip chip-warn">' + srcEsc(it.warn) + '</span>');
-    if (dec) h.push('<span class="src-dec-badge ' + dec + '">' + SRC_DEC_LABEL[dec] + '</span>');
-    if (dec && st.seeded) h.push('<span class="chip chip-soft src-seed">미니앱 선택</span>');
+    if (dec) {
+      /* 상태 배지와 '미니앱 선택' 표시는 한 덩어리로 오른쪽에 붙입니다(폰에서 따로 줄바꿈되지 않게). */
+      h.push('<span class="src-dec-group">');
+      h.push('<span class="src-dec-badge ' + dec + '">' + SRC_DEC_LABEL[dec] + '</span>');
+      if (st.seeded) h.push('<span class="chip chip-soft src-seed">미니앱 선택</span>');
+      h.push('</span>');
+    }
     h.push('</div>');
     h.push('<h3 class="src-card-name">' + srcEsc(it.title) + '</h3>');
 

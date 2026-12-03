@@ -5400,8 +5400,9 @@ html[data-theme="dark"] .blog-cat { color: #F0D69A; background: rgba(217, 174, 8
 .src-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 8px; }
 .src-card-top .owner { margin-right: 2px; }
 
+.src-dec-group { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .src-dec-badge {
-  margin-left: auto;
+  margin-left: 0;
   font-size: 11px;
   font-weight: 800;
   padding: 3px 9px;
