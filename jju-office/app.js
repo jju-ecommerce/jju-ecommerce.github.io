@@ -5664,42 +5664,42 @@
   /* 12/3 소싱 4종(59·60·58·61행) + 12/2 추천 2종(55·56행). 금액·단가는 소싱 시트 기준. */
   var SRC_ITEMS = [
     {
-      id: '59', row: '59행 · 12/3', owner: 'director', who: '주드 총괄이사', rec: true,
+      id: '59', row: '59행 · 12/3', owner: 'director', who: '주드 총괄이사', rec: true, dec: 'hold',
       title: '다용도 공구 가방 17인치 2단 (하드 베이스)',
       cny: '¥28', cost: '8,400원', price: '21,900원', margin: '40.9% (보수 29.4%)',
       note: '시트 최초 공구 카테고리 · 툴즈온 22,900원(리뷰 791) 대비 진입 · 로그인 단가 확정 필요',
       url: 'https://detail.1688.com/offer/978802342732.html', img: 'img/item59.png'
     },
     {
-      id: '60', row: '60행 · 12/3', owner: 'jju1', who: '하루 팀장', rec: true,
+      id: '60', row: '60행 · 12/3', owner: 'jju1', who: '하루 팀장', rec: true, dec: 'hold',
       title: '만능 이동 지렛대 + 360° 바퀴 5P 세트',
       cny: '¥8.49', cost: '2,547원', price: '13,900원', margin: '55.8% (보수 37.8%)',
       note: '단일 옵션 단가 확정 · 3월 이사철 3개월 선행 · 포장 2,000g 극소형 경계',
       url: 'https://detail.1688.com/offer/692906153624.html', img: 'img/item60.png'
     },
     {
-      id: '58', row: '58행 · 12/3', owner: 'jju2', who: '다온 과장',
+      id: '58', row: '58행 · 12/3', owner: 'jju2', who: '다온 과장', dec: 'pass',
       title: '가방형 방수 피크닉 매트 200×200cm',
       cny: '¥10.75', cost: '3,225원', price: '19,900원', margin: '52.3% (보수 46.3%)',
       note: '44행(은박 150×200)과 폼팩터 차별화 · 유아·어린이용 문구 금지 유의',
       url: 'https://detail.1688.com/offer/952914459340.html', img: 'img/item58.png'
     },
     {
-      id: '61', row: '61행 · 12/3', owner: 'jju3', who: '로이 대리', warn: '53행 카테고리 유사',
+      id: '61', row: '61행 · 12/3', owner: 'jju3', who: '로이 대리', warn: '53행 카테고리 유사', dec: 'hold',
       title: '베란다 이동식 화분 선반 3·4단 (바퀴형)',
       cny: '¥23.98', cost: '7,194원', price: '21,900원', margin: '37.0%',
       note: '12/1 53행(계단식 80cm)과 원예 축 중복 여부 판단 필요 · 예비 난간형 확보',
       url: 'https://detail.1688.com/offer/899021324941.html', img: 'img/item61.png'
     },
     {
-      id: '55', row: '55행 · 12/2', owner: 'jju1', who: '하루 팀장', rec: true,
+      id: '55', row: '55행 · 12/2', owner: 'jju1', who: '하루 팀장', rec: true, dec: 'pass',
       title: '양면 자석 유리창 닦이 (이중창용)',
       cny: '로그인 확인', cost: '-', price: '검토 대기', margin: '-',
       note: '12월 2일 하루 팀장 추천 품목 · 1688 로그인 단가 확인 후 발주 판단',
       url: '', img: ''
     },
     {
-      id: '56', row: '56행 · 12/2', owner: 'director', who: '주드 총괄이사', rec: true,
+      id: '56', row: '56행 · 12/2', owner: 'director', who: '주드 총괄이사', rec: true, dec: 'pass',
       title: '무타공 다용도 걸이 선반',
       cny: '-', cost: '-', price: '검토 대기', margin: '-',
       note: '12월 2일 본부 추천 품목 · 자석 여부 및 하류 환불률 확인 대기',
@@ -5728,7 +5728,20 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function srcById(id) { return document.getElementById(id); }
-  function srcSt(id) { return SRC.items[String(id)] || {}; }
+  /* 아직 이 기기에서 손대지 않은 카드는 미니앱(12/3)에서 고른 결과를 그대로 보여 줍니다.
+     at 0 이라 서버·다른 기기의 값이 오면 언제나 그쪽이 이깁니다. */
+  function srcSeed(id) {
+    for (var i = 0; i < SRC_ITEMS.length; i++) {
+      if (SRC_ITEMS[i].id === String(id)) return SRC_ITEMS[i].dec || '';
+    }
+    return '';
+  }
+  function srcSt(id) {
+    var v = SRC.items[String(id)];
+    if (v) return v;
+    var d = srcSeed(id);
+    return d ? { dec: d, memo: '', img: '', at: 0, seeded: true } : {};
+  }
   function srcWon(n) {
     var v = Math.round(Number(n) || 0);
     try { return v.toLocaleString('ko-KR') + '원'; } catch (e) { return String(v) + '원'; }
@@ -5786,6 +5799,7 @@
     if (it.rec) h.push('<span class="chip chip-gold">추천</span>');
     if (it.warn) h.push('<span class="chip chip-warn">' + srcEsc(it.warn) + '</span>');
     if (dec) h.push('<span class="src-dec-badge ' + dec + '">' + SRC_DEC_LABEL[dec] + '</span>');
+    if (dec && st.seeded) h.push('<span class="chip chip-soft src-seed">미니앱 선택</span>');
     h.push('</div>');
     h.push('<h3 class="src-card-name">' + srcEsc(it.title) + '</h3>');
 
