@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=48">
+<link rel="stylesheet" href="styles.css?v=49">
 </head>
 <body>
 <div class="app" id="app">
@@ -188,7 +188,7 @@
         <h2>대표님, 오늘 이렇게<br>돌아가고 있습니다</h2>
         <div class="hero-stats">
           <div class="stat"><b>6</b><span>스레드 예약</span></div>
-          <div class="stat"><b>4</b><span>소싱 검토 대기</span></div>
+          <div class="stat"><b id="dashSrcWait">6</b><span>소싱 검토 대기</span></div>
           <div class="stat"><b>10</b><span>유튜브 대본</span></div>
         </div>
         <p class="hero-note">데이터 기준 2026-11-26</p>
@@ -204,7 +204,7 @@
           </li>
           <li>
             <span class="ico">🛒</span>
-            <div class="status-body"><b>일일 소싱 4종 등록·검증</b><p>33~36행 · 판매가 확정과 샘플 발주만 남음</p></div>
+            <div class="status-body"><b>소싱 6종 선택 대기</b><p>59·60·58·61행(12/3) + 55·56행(12/2) · 소싱 탭에서 승인·보류</p></div>
             <span class="chip chip-warn">대기</span>
           </li>
           <li>
@@ -228,66 +228,168 @@
       </div>
     </section>
 
-    <!-- ============ 소싱 ============ -->
+    <!-- ============ 소싱 (v58 — 소싱 체크 · 1688 마진 계산기) ============ -->
     <section class="view" id="view-sourcing" aria-label="소싱">
-      <div class="card">
-        <div class="card-head"><h3>일일 소싱 4종</h3><span class="chip chip-warn">판매가 확정 대기</span></div>
-        <p class="muted-note">11월 25일 등록 · 33~36행 · 실링크와 경쟁가 검증 완료. 판매가 확정과 샘플 발주는 대표님 승인 뒤에 진행합니다.</p>
+      <div class="src-shell">
+
+        <!-- 하위 뷰 전환 -->
+        <div class="card src-switch">
+          <div class="src-tabs" role="tablist" aria-label="소싱 화면 전환">
+            <button class="src-tab active" type="button" role="tab" aria-selected="true" data-src-view="check">
+              <span class="src-tab-ico">📦</span><span class="src-tab-txt">소싱 체크</span>
+              <span class="src-tab-n" id="srcTabWait">0</span>
+            </button>
+            <button class="src-tab" type="button" role="tab" aria-selected="false" data-src-view="calc">
+              <span class="src-tab-ico">🧮</span><span class="src-tab-txt">1688 마진 계산기</span>
+            </button>
+          </div>
+          <p class="src-sync" id="srcSyncNote">이 기기에 저장 중 · AI 서버를 연결하면 4기기와 함께 봅니다</p>
+        </div>
+
+        <!-- ① 소싱 체크 -->
+        <div class="src-check" id="srcCheck">
+          <div class="card src-summary">
+            <div class="src-stat"><b id="srcCntWait">0</b><span>미결정</span></div>
+            <div class="src-stat ok"><b id="srcCntOk">0</b><span>승인</span></div>
+            <div class="src-stat hold"><b id="srcCntHold">0</b><span>보류·패스</span></div>
+            <p class="src-sum-note">12/3 소싱 4종 + 12/2 추천 2종 · 승인·보류를 누르면 대표님 결정으로 기록됩니다.</p>
+          </div>
+
+          <div class="src-cards" id="srcCards"></div>
+
+          <details class="card src-old">
+            <summary>지난 소싱 4종 (11/25 · 33~36행) 보기</summary>
+            <article class="card src">
+              <div class="src-top"><span class="owner owner-director">주드 총괄이사</span><span class="chip chip-soft">33행</span></div>
+              <h3 class="src-name">달리바 차량용 뒷좌석 4면 밀폐형 방수 시트커버</h3>
+              <dl class="src-grid">
+                <div><dt>1688</dt><dd>¥14.00~<small>도착 약 4,200원</small></dd></div>
+                <div><dt>판매가</dt><dd>19,900원<small>순마진 47.4%</small></dd></div>
+                <div><dt>경쟁가</dt><dd>19,800원<small>쿠팡 치프몰</small></dd></div>
+              </dl>
+              <p class="src-note">경쟁 대응가 18,900원(순마진 45.3%) 선택 가능</p>
+            </article>
+
+            <article class="card src">
+              <div class="src-top"><span class="owner owner-jju2">다온 과장</span><span class="chip chip-soft">34행</span></div>
+              <h3 class="src-name">차량 뒷좌석 시트백 멀티 수납 오거나이저</h3>
+              <dl class="src-grid">
+                <div><dt>1688</dt><dd>¥14.00~<small>도착 약 4,200원</small></dd></div>
+                <div><dt>판매가</dt><dd>19,900원<small>순마진 46.9%</small></dd></div>
+                <div><dt>경쟁가</dt><dd>17,260원<small>쿠팡 피라모니</small></dd></div>
+              </dl>
+              <p class="src-note">진입가 17,900원 권장</p>
+            </article>
+
+            <article class="card src">
+              <div class="src-top"><span class="owner owner-jju3">로이 대리</span><span class="chip chip-soft">35행</span></div>
+              <h3 class="src-name">달리바 더블존 이중분리형 운동화 세탁망</h3>
+              <dl class="src-grid">
+                <div><dt>1688</dt><dd>¥4.80~<small>150g 단일형 기준</small></dd></div>
+                <div><dt>판매가</dt><dd>12,900원<small>순마진 48.6%</small></dd></div>
+                <div><dt>경쟁가</dt><dd>12,700원<small>쿠팡 하니모아</small></dd></div>
+              </dl>
+              <p class="src-note">10,900원 침투가 · 2개입 19,900원 구성 선택 가능</p>
+            </article>
+
+            <article class="card src">
+              <div class="src-top"><span class="owner owner-jju1">하루 팀장</span><span class="chip chip-soft">36행</span></div>
+              <h3 class="src-name">여행용 수납 파우치 7종 세트</h3>
+              <dl class="src-grid">
+                <div><dt>1688</dt><dd>¥2.00~<small>낱개 · 세트 20~30위안 추정</small></dd></div>
+                <div><dt>판매가</dt><dd>21,900원<small>압축형 사양 확보 시</small></dd></div>
+                <div><dt>경쟁가</dt><dd>6,170~9,900원<small>다감컴퍼니 7,280원</small></dd></div>
+              </dl>
+              <p class="src-note">일반형은 가격 포화 — 압축형 사양 확보 전에는 진입 보류</p>
+            </article>
+          </details>
+
+          <div class="card">
+            <div class="card-head"><h3>소싱 원칙</h3></div>
+            <div class="tag-row">
+              <span class="tag">인증 제품 제외</span>
+              <span class="tag">시즌 상품 3개월 선행</span>
+              <span class="tag">사계절 상품 상시</span>
+              <span class="tag">중복 방지 3단 락</span>
+            </div>
+            <p class="muted-note">승인·보류·메모·내 사진은 이 기기에 먼저 저장되고, AI 서버가 연결되면 <strong>office_tasks</strong> 의 <code>__SOURCING_STATE__</code> 행으로 4기기와 이어집니다. 할 일·결재함 건수에는 잡히지 않습니다.</p>
+          </div>
+        </div>
+
+        <!-- ② 1688 마진 계산기 -->
+        <div class="src-calc" id="srcCalc" hidden>
+          <div class="card src-calc-form">
+            <div class="card-head"><h3>1688 마진 계산기</h3><span class="chip chip-soft">1위안 = 300원</span></div>
+            <div class="src-fields">
+              <div class="src-field">
+                <label for="cnyInput">1688 단가 (CN¥)</label>
+                <input id="cnyInput" type="number" inputmode="decimal" step="0.01" min="0" value="8.49">
+              </div>
+              <div class="src-field">
+                <label for="rateInput">환율 (원/위안)</label>
+                <input id="rateInput" type="number" inputmode="numeric" step="10" min="0" value="300">
+              </div>
+              <div class="src-field">
+                <label for="priceInput">기획 판매가 (원)</label>
+                <input id="priceInput" type="number" inputmode="numeric" step="100" min="0" value="13900">
+              </div>
+              <div class="src-field">
+                <label for="shipSelect">로켓그로스 규격</label>
+                <select id="shipSelect">
+                  <option value="1950">극소형 · 1,950원</option>
+                  <option value="2500" selected>소형 · 2,500원</option>
+                  <option value="3500">중형 · 3,500원</option>
+                  <option value="5500">대형 · 5,500원</option>
+                </select>
+              </div>
+              <div class="src-field">
+                <label for="forwardInput">배대지 (원)</label>
+                <input id="forwardInput" type="number" inputmode="numeric" step="100" min="0" value="2500">
+              </div>
+              <div class="src-field">
+                <label for="feeInput">카테고리 수수료 (%)</label>
+                <input id="feeInput" type="number" inputmode="decimal" step="0.01" min="0" max="99" value="11.88">
+              </div>
+              <div class="src-field">
+                <label for="etcInput">기타비용 (원)</label>
+                <input id="etcInput" type="number" inputmode="numeric" step="100" min="0" value="0">
+              </div>
+            </div>
+            <div class="src-calc-actions">
+              <button type="button" class="src-calc-reset" id="srcCalcReset">기본값으로</button>
+              <span class="muted-note">부가세 10% 는 판매가에 포함된 것으로 보고 뺍니다.</span>
+            </div>
+          </div>
+
+          <div class="card src-calc-out">
+            <div class="src-hero">
+              <p class="src-hero-label">부가세 포함 보수 순이익</p>
+              <div class="src-hero-num" id="calcProfit">0원</div>
+              <div class="src-hero-sub">
+                <span>보수 순마진율 <b id="calcMargin">0%</b></span>
+                <span>일반 순마진율 <b id="calcMarginPlain">0%</b></span>
+              </div>
+            </div>
+            <dl class="src-bd">
+              <div><dt>1688 도착원가</dt><dd id="calcCost">0원</dd></div>
+              <div><dt>판매가 포함 부가세</dt><dd id="calcVat">0원</dd></div>
+              <div><dt>쿠팡 수수료</dt><dd id="calcFee">0원</dd></div>
+              <div><dt>로켓그로스 물류비</dt><dd id="calcShip">0원</dd></div>
+              <div><dt>배대지</dt><dd id="calcForward">0원</dd></div>
+              <div><dt>기타비용</dt><dd id="calcEtc">0원</dd></div>
+              <div class="sum"><dt>일반 순이익 <small>부가세·배대지 제외</small></dt><dd id="calcProfitPlain">0원</dd></div>
+              <div class="sum"><dt>손익분기 판매가 <small>보수 기준</small></dt><dd id="calcBep">0원</dd></div>
+            </dl>
+            <p class="src-calc-note" id="calcNote"></p>
+          </div>
+        </div>
       </div>
 
-      <article class="card src">
-        <div class="src-top"><span class="owner owner-director">주드 총괄이사</span><span class="chip chip-soft">33행</span></div>
-        <h3 class="src-name">달리바 차량용 뒷좌석 4면 밀폐형 방수 시트커버</h3>
-        <dl class="src-grid">
-          <div><dt>1688</dt><dd>¥14.00~<small>도착 약 4,200원</small></dd></div>
-          <div><dt>판매가</dt><dd>19,900원<small>순마진 47.4%</small></dd></div>
-          <div><dt>경쟁가</dt><dd>19,800원<small>쿠팡 치프몰</small></dd></div>
-        </dl>
-        <p class="src-note">경쟁 대응가 18,900원(순마진 45.3%) 선택 가능</p>
-      </article>
-
-      <article class="card src">
-        <div class="src-top"><span class="owner owner-jju2">다온 과장</span><span class="chip chip-soft">34행</span></div>
-        <h3 class="src-name">차량 뒷좌석 시트백 멀티 수납 오거나이저</h3>
-        <dl class="src-grid">
-          <div><dt>1688</dt><dd>¥14.00~<small>도착 약 4,200원</small></dd></div>
-          <div><dt>판매가</dt><dd>19,900원<small>순마진 46.9%</small></dd></div>
-          <div><dt>경쟁가</dt><dd>17,260원<small>쿠팡 피라모니</small></dd></div>
-        </dl>
-        <p class="src-note">진입가 17,900원 권장</p>
-      </article>
-
-      <article class="card src">
-        <div class="src-top"><span class="owner owner-jju3">로이 대리</span><span class="chip chip-soft">35행</span></div>
-        <h3 class="src-name">달리바 더블존 이중분리형 운동화 세탁망</h3>
-        <dl class="src-grid">
-          <div><dt>1688</dt><dd>¥4.80~<small>150g 단일형 기준</small></dd></div>
-          <div><dt>판매가</dt><dd>12,900원<small>순마진 48.6%</small></dd></div>
-          <div><dt>경쟁가</dt><dd>12,700원<small>쿠팡 하니모아</small></dd></div>
-        </dl>
-        <p class="src-note">10,900원 침투가 · 2개입 19,900원 구성 선택 가능</p>
-      </article>
-
-      <article class="card src">
-        <div class="src-top"><span class="owner owner-jju1">하루 팀장</span><span class="chip chip-soft">36행</span></div>
-        <h3 class="src-name">여행용 수납 파우치 7종 세트</h3>
-        <dl class="src-grid">
-          <div><dt>1688</dt><dd>¥2.00~<small>낱개 · 세트 20~30위안 추정</small></dd></div>
-          <div><dt>판매가</dt><dd>21,900원<small>압축형 사양 확보 시</small></dd></div>
-          <div><dt>경쟁가</dt><dd>6,170~9,900원<small>다감컴퍼니 7,280원</small></dd></div>
-        </dl>
-        <p class="src-note">일반형은 가격 포화 — 압축형 사양 확보 전에는 진입 보류</p>
-      </article>
-
-      <div class="card">
-        <div class="card-head"><h3>소싱 원칙</h3></div>
-        <div class="tag-row">
-          <span class="tag">인증 제품 제외</span>
-          <span class="tag">시즌 상품 3개월 선행</span>
-          <span class="tag">사계절 상품 상시</span>
-          <span class="tag">중복 방지 3단 락</span>
-        </div>
-        <p class="muted-note">34~36행 1688 세부 SKU 단가와 무지 라벨 여부는 로그인 영역이라 미확인 — 발주 전 확인이 필요합니다.</p>
+      <!-- 1688 상품 사진 전체화면 -->
+      <div class="src-modal" id="srcModal" role="dialog" aria-modal="true" aria-label="상품 사진 크게 보기" hidden>
+        <button class="src-modal-close" id="srcModalClose" type="button" aria-label="닫기">✕</button>
+        <img id="srcModalImg" src="" alt="">
+        <p class="src-modal-cap" id="srcModalCap"></p>
       </div>
     </section>
 
@@ -898,6 +1000,6 @@
 </script>
 <!-- v57 유튜브 API 모듈 — app.js 보다 먼저 실행되어야 초기화 때 바로 씁니다 -->
 <script src="yt_api_module.js?v=57" defer></script>
-<script src="app.js?v=57" defer></script>
+<script src="app.js?v=58" defer></script>
 </body>
 </html>

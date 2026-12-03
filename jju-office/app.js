@@ -518,6 +518,11 @@
       renderApprovals();
       if (SB.connected) pullTasks().catch(function () {});
     }
+    if (name === 'sourcing') {
+      /* v58 — 소싱 상태 행(__SOURCING_STATE__)을 서버에서 한 번 맞춥니다. */
+      srcRender();
+      if (SB.connected) srcPull().catch(function () {});
+    }
     /* 오피스 맵이 화면에 보이면(맵 탭 또는 PC 2단) 캐릭터가 걸어 다닙니다 */
     if (name === 'map' || pcSplitOn()) {
       window.requestAnimationFrame(startMapWalk);
@@ -2256,7 +2261,8 @@
     /* v55~ — 유튜브·블로그 스냅샷 행은 title 에 JSON 을 담고 있어 6초마다 같이 받으면 통신량이 커집니다.
        서버에서 두 종류를 먼저 걸러 받고, 서버가 이 문법을 모르면(400) 필터 없이 한 번 더 받습니다. */
     var filtered = base + '&title=not.like.' + encodeURIComponent(YT_MARK + '*') +
-      '&title=not.like.' + encodeURIComponent(BLOG_MARK + '*');
+      '&title=not.like.' + encodeURIComponent(BLOG_MARK + '*') +
+      '&title=not.like.' + encodeURIComponent(SRC_MARK + '*');
     return sbRequest(filtered).catch(function () { return sbRequest(base); })
       .then(function (rows) {
         if (!Array.isArray(rows)) return false;
@@ -2296,10 +2302,11 @@
   }
 
   /* v56 — 집계 제외 판별은 유튜브·블로그 스냅샷을 한 번에 봅니다(공통 헬퍼).
-     이 두 행은 할 일·결재함·대시보드·PC 사이드 어디에도 넣지 않습니다. */
+     이 두 행은 할 일·결재함·대시보드·PC 사이드 어디에도 넣지 않습니다.
+     v58 — 소싱 상태 행(__SOURCING_STATE__)도 같은 시스템 행이라 함께 뺍니다. */
   function isSnapshotRow(row) {
     var t = String((row && row.title) || '');
-    return t.indexOf(YT_MARK) !== -1 || t.indexOf(BLOG_MARK) !== -1;
+    return t.indexOf(YT_MARK) !== -1 || t.indexOf(BLOG_MARK) !== -1 || t.indexOf(SRC_MARK) !== -1;
   }
 
   /* 행 어디에 담겨 있어도 JSON 을 찾아냅니다(칸이 늘어나도 그대로 동작). */
@@ -5631,6 +5638,625 @@
     renderBlogSnap();
   }
 
+  /* ============================================================
+     v58 — 🛒 소싱 체크 · 🧮 1688 마진 계산기
+     ------------------------------------------------------------
+     · 카드의 ✅ 승인 / ⏸️ 보류 / ❌ 패스, 한 줄 메모, 📷 내 사진은 이 기기(localStorage)에
+       먼저 저장하고, AI 서버가 연결되어 있으면 office_tasks 의 시스템 행 하나에 모아
+       4기기(본폰·PC·서브폰)와 맞춥니다.
+         title = '__SOURCING_STATE__:' + JSON.stringify({ v, at, by, items })
+       — __YT_SNAPSHOT__·__BLOG_SNAPSHOT__ 와 같은 방식이라 새 테이블·DDL 이 필요 없습니다.
+       — 이 행은 할 일·결재함·대시보드 집계에서 반드시 빠집니다(isSnapshotRow).
+     · 항목마다 at(마지막으로 손댄 시각)이 더 새로운 쪽을 씁니다 — PC 와 폰에서 각각 눌러도
+       마지막에 누른 결정이 남습니다.
+     · 내 사진은 office-attachments 버킷에 올리고 주소만 싣습니다(올리지 못하면 이 기기에만).
+     · 마진 계산기는 1688 단가·환율·판매가·로켓그로스 규격·배대지·수수료·기타비용을 받아
+       도착원가 / 판매가 포함 부가세 / 쿠팡 수수료 / 보수 순이익·순마진율 / 손익분기 판매가를
+       실시간으로 계산합니다.
+  ============================================================ */
+  var SRC_MARK = '__SOURCING_STATE__';
+  var SRC_LS = 'jju-office-sourcing-v1';
+  var SRC_ROW_LS = 'jju-office-sourcing-row-v1';
+  var SRC_CALC_LS = 'jju-office-sourcing-calc-v1';
+
+  /* 12/3 소싱 4종(59·60·58·61행) + 12/2 추천 2종(55·56행). 금액·단가는 소싱 시트 기준. */
+  var SRC_ITEMS = [
+    {
+      id: '59', row: '59행 · 12/3', owner: 'director', who: '주드 총괄이사', rec: true,
+      title: '다용도 공구 가방 17인치 2단 (하드 베이스)',
+      cny: '¥28', cost: '8,400원', price: '21,900원', margin: '40.9% (보수 29.4%)',
+      note: '시트 최초 공구 카테고리 · 툴즈온 22,900원(리뷰 791) 대비 진입 · 로그인 단가 확정 필요',
+      url: 'https://detail.1688.com/offer/978802342732.html', img: 'img/item59.png'
+    },
+    {
+      id: '60', row: '60행 · 12/3', owner: 'jju1', who: '하루 팀장', rec: true,
+      title: '만능 이동 지렛대 + 360° 바퀴 5P 세트',
+      cny: '¥8.49', cost: '2,547원', price: '13,900원', margin: '55.8% (보수 37.8%)',
+      note: '단일 옵션 단가 확정 · 3월 이사철 3개월 선행 · 포장 2,000g 극소형 경계',
+      url: 'https://detail.1688.com/offer/692906153624.html', img: 'img/item60.png'
+    },
+    {
+      id: '58', row: '58행 · 12/3', owner: 'jju2', who: '다온 과장',
+      title: '가방형 방수 피크닉 매트 200×200cm',
+      cny: '¥10.75', cost: '3,225원', price: '19,900원', margin: '52.3% (보수 46.3%)',
+      note: '44행(은박 150×200)과 폼팩터 차별화 · 유아·어린이용 문구 금지 유의',
+      url: 'https://detail.1688.com/offer/952914459340.html', img: 'img/item58.png'
+    },
+    {
+      id: '61', row: '61행 · 12/3', owner: 'jju3', who: '로이 대리', warn: '53행 카테고리 유사',
+      title: '베란다 이동식 화분 선반 3·4단 (바퀴형)',
+      cny: '¥23.98', cost: '7,194원', price: '21,900원', margin: '37.0%',
+      note: '12/1 53행(계단식 80cm)과 원예 축 중복 여부 판단 필요 · 예비 난간형 확보',
+      url: 'https://detail.1688.com/offer/899021324941.html', img: 'img/item61.png'
+    },
+    {
+      id: '55', row: '55행 · 12/2', owner: 'jju1', who: '하루 팀장', rec: true,
+      title: '양면 자석 유리창 닦이 (이중창용)',
+      cny: '로그인 확인', cost: '-', price: '검토 대기', margin: '-',
+      note: '12월 2일 하루 팀장 추천 품목 · 1688 로그인 단가 확인 후 발주 판단',
+      url: '', img: ''
+    },
+    {
+      id: '56', row: '56행 · 12/2', owner: 'director', who: '주드 총괄이사', rec: true,
+      title: '무타공 다용도 걸이 선반',
+      cny: '-', cost: '-', price: '검토 대기', margin: '-',
+      note: '12월 2일 본부 추천 품목 · 자석 여부 및 하류 환불률 확인 대기',
+      url: '', img: ''
+    }
+  ];
+
+  var SRC_DEC_LABEL = { approved: '✅ 승인됨', hold: '⏸️ 보류', pass: '❌ 패스' };
+  var SRC_DEC_TOAST = { approved: '✅ 승인으로 기록했어요', hold: '⏸️ 보류로 기록했어요', pass: '❌ 패스로 기록했어요' };
+
+  var SRC = {
+    items: {},        /* id → { dec, memo, img, at } */
+    view: 'check',    /* check | calc */
+    rowId: '',        /* office_tasks 의 __SOURCING_STATE__ 행 id */
+    pulled: false,
+    busy: false,
+    pushing: false,
+    lastChange: 0,
+    timer: 0
+  };
+
+  var SRC_CALC_DEFAULT = { cny: '8.49', rate: '300', price: '13900', ship: '2500', forward: '2500', fee: '11.88', etc: '0' };
+
+  function srcEsc(v) {
+    return String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function srcById(id) { return document.getElementById(id); }
+  function srcSt(id) { return SRC.items[String(id)] || {}; }
+  function srcWon(n) {
+    var v = Math.round(Number(n) || 0);
+    try { return v.toLocaleString('ko-KR') + '원'; } catch (e) { return String(v) + '원'; }
+  }
+  function srcPct(n) {
+    var v = Number(n);
+    if (!isFinite(v)) return '0.0%';
+    return (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+  }
+
+  /* ---------------- 저장 · 불러오기 (이 기기) ---------------- */
+  function srcLoad() {
+    var raw = null;
+    try { raw = localStorage.getItem(SRC_LS); } catch (e) { raw = null; }
+    if (raw) {
+      try {
+        var o = JSON.parse(raw);
+        if (o && o.items && typeof o.items === 'object') SRC.items = o.items;
+        if (o && (o.view === 'calc' || o.view === 'check')) SRC.view = o.view;
+      } catch (e) { /* 깨진 값은 무시하고 빈 상태로 시작합니다 */ }
+    }
+    try { SRC.rowId = localStorage.getItem(SRC_ROW_LS) || ''; } catch (e) { SRC.rowId = ''; }
+  }
+
+  function srcSave() {
+    try {
+      localStorage.setItem(SRC_LS, JSON.stringify({ v: 1, view: SRC.view, items: SRC.items }));
+    } catch (e) { /* 저장 공간이 모자라면 조용히 넘어갑니다 */ }
+    try {
+      if (SRC.rowId) localStorage.setItem(SRC_ROW_LS, SRC.rowId);
+      else localStorage.removeItem(SRC_ROW_LS);
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------------- 화면 ---------------- */
+  function srcCounts() {
+    var w = 0, ok = 0, hold = 0;
+    SRC_ITEMS.forEach(function (it) {
+      var dec = srcSt(it.id).dec || '';
+      if (dec === 'approved') ok += 1;
+      else if (dec === 'hold' || dec === 'pass') hold += 1;
+      else w += 1;
+    });
+    return { wait: w, ok: ok, hold: hold };
+  }
+
+  function srcCardHtml(it) {
+    var st = srcSt(it.id);
+    var dec = st.dec || '';
+    var h = [];
+    h.push('<article class="src-card' + (dec ? ' is-' + dec : '') + '" data-src-id="' + srcEsc(it.id) + '">');
+    h.push('<div class="src-card-top">');
+    h.push('<span class="owner owner-' + it.owner + '">' + srcEsc(it.who) + '</span>');
+    h.push('<span class="chip chip-soft">' + srcEsc(it.row) + '</span>');
+    if (it.rec) h.push('<span class="chip chip-gold">추천</span>');
+    if (it.warn) h.push('<span class="chip chip-warn">' + srcEsc(it.warn) + '</span>');
+    if (dec) h.push('<span class="src-dec-badge ' + dec + '">' + SRC_DEC_LABEL[dec] + '</span>');
+    h.push('</div>');
+    h.push('<h3 class="src-card-name">' + srcEsc(it.title) + '</h3>');
+
+    if (it.img) {
+      h.push('<button class="src-photo" type="button" data-zoom="' + srcEsc(it.img) + '"' +
+        ' data-zoom-cap="' + srcEsc(it.title) + ' · 1688 상품 사진"' +
+        ' aria-label="' + srcEsc(it.title) + ' 사진 크게 보기">');
+      h.push('<img src="' + srcEsc(it.img) + '" alt="' + srcEsc(it.title) + ' 1688 상품 사진" loading="lazy" decoding="async">');
+      h.push('<span class="src-photo-badge">🔍 눌러서 크게</span>');
+      h.push('</button>');
+    }
+
+    h.push('<dl class="src-grid">');
+    h.push('<div><dt>도착원가</dt><dd>' + srcEsc(it.cost) + '</dd></div>');
+    h.push('<div><dt>기획판매가</dt><dd>' + srcEsc(it.price) + '</dd></div>');
+    h.push('<div><dt>순마진</dt><dd>' + srcEsc(it.margin) + '</dd></div>');
+    h.push('</dl>');
+
+    h.push('<p class="src-note">' + srcEsc(it.note) + '</p>');
+
+    h.push('<div class="src-linkrow"><span>1688 단가 <b>' + srcEsc(it.cny) + '</b></span>');
+    if (it.url) {
+      h.push('<a href="' + srcEsc(it.url) + '" target="_blank" rel="noopener">1688 직링크 ↗</a>');
+    } else {
+      h.push('<span class="src-nolink">1688 링크 확인 대기</span>');
+    }
+    h.push('</div>');
+
+    h.push('<div class="src-dec">');
+    [['approved', '✅ 승인'], ['hold', '⏸️ 보류'], ['pass', '❌ 패스']].forEach(function (pair) {
+      var on = dec === pair[0];
+      h.push('<button type="button" class="src-dec-btn ' + pair[0] + (on ? ' on' : '') + '"' +
+        ' data-dec="' + pair[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + pair[1] + '</button>');
+    });
+    h.push('</div>');
+
+    h.push('<div class="src-photo-row">');
+    h.push('<label class="src-upload"><span>📷 내 사진 넣기</span>' +
+      '<input type="file" accept="image/*" hidden data-src-upload="' + srcEsc(it.id) + '"></label>');
+    if (st.img) {
+      h.push('<span class="src-mine">' +
+        '<img src="' + srcEsc(st.img) + '" alt="내가 넣은 사진" data-zoom="' + srcEsc(st.img) + '"' +
+        ' data-zoom-cap="' + srcEsc(it.title) + ' · 내 사진">' +
+        '<button type="button" class="src-mine-del" data-del-img="' + srcEsc(it.id) + '" aria-label="내 사진 삭제">✕</button>' +
+        '</span>');
+    }
+    h.push('</div>');
+
+    h.push('<input class="src-memo" type="text" maxlength="120" data-src-memo="' + srcEsc(it.id) + '"' +
+      ' placeholder="한 줄 메모 (예: 샘플 1개 발주 · 12/4 확인)" value="' + srcEsc(st.memo || '') + '">');
+    h.push('</article>');
+    return h.join('');
+  }
+
+  function srcSyncText() {
+    if (!SB.connected) return '이 기기에 저장 중 · AI 서버를 연결하면 4기기와 함께 봅니다';
+    return 'AI 서버 연결됨 · 4기기와 함께 봅니다' + (SRC.rowId ? '' : ' · 첫 결정 때 이력이 만들어집니다');
+  }
+
+  function srcRender() {
+    var box = srcById('srcCards');
+    if (!box) return;
+    var c = srcCounts();
+    box.innerHTML = SRC_ITEMS.map(srcCardHtml).join('');
+    var elW = srcById('srcCntWait'), elO = srcById('srcCntOk'), elH = srcById('srcCntHold'), elT = srcById('srcTabWait');
+    if (elW) elW.textContent = c.wait;
+    if (elO) elO.textContent = c.ok;
+    if (elH) elH.textContent = c.hold;
+    if (elT) { elT.textContent = c.wait; elT.classList.toggle('zero', c.wait === 0); }
+    var note = srcById('srcSyncNote');
+    if (note) note.textContent = srcSyncText();
+    /* 대시보드 첫 카드의 '소싱 검토 대기' 숫자도 같이 맞춥니다. */
+    var dash = srcById('dashSrcWait');
+    if (dash) dash.textContent = c.wait;
+  }
+
+  function srcSetView(v) {
+    SRC.view = v === 'calc' ? 'calc' : 'check';
+    var check = srcById('srcCheck');
+    var calc = srcById('srcCalc');
+    if (check) check.hidden = SRC.view !== 'check';
+    if (calc) calc.hidden = SRC.view !== 'calc';
+    document.querySelectorAll('.src-tab').forEach(function (b) {
+      var on = b.getAttribute('data-src-view') === SRC.view;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (SRC.view === 'calc') srcCalcUpdate();
+    srcSave();
+  }
+
+  /* ---------------- 사진 크게 보기 ---------------- */
+  function srcOpenPhoto(url, cap) {
+    if (!url) return;
+    var box = srcById('srcModal');
+    var img = srcById('srcModalImg');
+    var label = srcById('srcModalCap');
+    if (!box || !img) return;
+    img.src = url;
+    img.alt = cap || '상품 사진';
+    if (label) label.textContent = cap || '';
+    box.hidden = false;
+    document.body.classList.add('src-modal-open');
+  }
+  function srcClosePhoto() {
+    var box = srcById('srcModal');
+    var img = srcById('srcModalImg');
+    if (!box) return;
+    box.hidden = true;
+    if (img) img.src = '';
+    document.body.classList.remove('src-modal-open');
+  }
+
+  /* ---------------- 결정 · 메모 · 사진 ---------------- */
+  function srcTouch(id, patch) {
+    var cur = srcSt(id);
+    var next = {
+      dec: patch.dec !== undefined ? patch.dec : (cur.dec || ''),
+      memo: patch.memo !== undefined ? patch.memo : (cur.memo || ''),
+      img: patch.img !== undefined ? patch.img : (cur.img || ''),
+      at: Date.now()
+    };
+    SRC.items[String(id)] = next;
+    SRC.lastChange = next.at;
+    srcSave();
+    srcSyncSoon();
+    return next;
+  }
+
+  function srcDecide(id, val) {
+    var cur = srcSt(id);
+    var next = cur.dec === val ? '' : val;
+    srcTouch(id, { dec: next });
+    srcRender();
+    toast(next ? SRC_DEC_TOAST[next] : '결정을 지웠어요 · 미결정으로 돌아갔습니다');
+  }
+
+  function srcMemo(id, val) {
+    var cur = srcSt(id);
+    var v = String(val || '').trim().slice(0, 120);
+    if (v === (cur.memo || '')) return;
+    srcTouch(id, { memo: v });
+  }
+
+  function srcResizePhoto(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var maxW = 600;
+        var scale = Math.min(1, maxW / (img.width || maxW));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.width || maxW) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || maxW) * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        var out = '';
+        try { out = canvas.toDataURL('image/jpeg', 0.72); } catch (e) { out = ''; }
+        cb(out);
+      };
+      img.onerror = function () { cb(''); };
+      img.src = reader.result;
+    };
+    reader.onerror = function () { cb(''); };
+    reader.readAsDataURL(file);
+  }
+
+  function srcPhotoHandle(id, file) {
+    if (!file) return;
+    if (!/^image\//i.test(file.type || '')) { toast('사진 파일만 넣을 수 있어요'); return; }
+    srcResizePhoto(file, function (dataUrl) {
+      if (!dataUrl) { toast('사진을 읽지 못했어요 · 다른 사진으로 다시 시도해 주세요'); return; }
+      srcTouch(id, { img: dataUrl });
+      srcRender();
+      if (!SB.connected) { toast('내 사진을 넣었어요 · 이 기기에만 저장'); return; }
+      toast('사진을 올리는 중…', 1600);
+      uploadPhoto({ dataUrl: dataUrl }).then(function (url) {
+        /* 그 사이 사진을 지우거나 바꿨으면 올린 주소로 덮어쓰지 않습니다. */
+        if (srcSt(id).img !== dataUrl) return;
+        srcTouch(id, { img: url });
+        srcRender();
+        toast('사진을 올렸어요 · 4기기에서도 보입니다', 2200);
+      }).catch(function () {
+        toast('사진은 이 기기에만 저장됐어요 · 서버 저장 실패', 3000);
+      });
+    });
+  }
+
+  function srcPhotoDel(id) {
+    srcTouch(id, { img: '' });
+    srcRender();
+    toast('내 사진을 지웠어요');
+  }
+
+  /* ---------------- 서버 동기화 (office_tasks __SOURCING_STATE__) ---------------- */
+  function srcPayload() {
+    var items = {};
+    Object.keys(SRC.items).forEach(function (id) {
+      var s = SRC.items[id];
+      if (!s) return;
+      var o = { dec: s.dec || '', memo: s.memo || '', at: s.at || 0 };
+      /* data: 는 이 기기에만 있는 사진입니다 — 서버 행에는 올린 주소만 싣습니다. */
+      if (s.img && !/^data:/i.test(s.img)) o.img = s.img;
+      if (o.dec || o.memo || o.img) items[id] = o;
+    });
+    return { v: 1, at: new Date().toISOString(), by: pnameOf(ME.id), items: items };
+  }
+
+  function srcParseTitle(title) {
+    var t = String(title || '');
+    var at = t.indexOf(SRC_MARK);
+    if (at < 0) return null;
+    var rest = t.slice(at + SRC_MARK.length).replace(/^\s*[:=]?\s*/, '').trim();
+    if (rest.charAt(0) !== '{') return null;
+    try { return JSON.parse(rest); } catch (e) { return null; }
+  }
+
+  /* 서버 값이 더 새 항목만 이 기기 것으로 바꿉니다. */
+  function srcMerge(data) {
+    if (!data || !data.items || typeof data.items !== 'object') return false;
+    var changed = false;
+    var localNewer = false;
+    Object.keys(data.items).forEach(function (id) {
+      var r = data.items[id] || {};
+      var l = SRC.items[id] || {};
+      var rat = Number(r.at) || 0;
+      var lat = Number(l.at) || 0;
+      if (rat > lat) {
+        SRC.items[id] = {
+          dec: r.dec || '', memo: r.memo || '',
+          img: r.img || (l.img && /^data:/i.test(l.img) ? l.img : ''),
+          at: rat
+        };
+        changed = true;
+      } else if (lat > rat) {
+        localNewer = true;
+      }
+    });
+    if (localNewer) srcSyncSoon();
+    return changed;
+  }
+
+  function srcPull() {
+    if (!SB.connected) return Promise.resolve(false);
+    if (SRC.busy) return Promise.resolve(false);
+    SRC.busy = true;
+    var path = '/rest/v1/office_tasks?select=id,title,updated_at&title=like.' +
+      encodeURIComponent(SRC_MARK + '*') + '&order=updated_at.desc&limit=1';
+    return sbRequest(path).then(function (rows) {
+      SRC.busy = false;
+      SRC.pulled = true;
+      var row = Array.isArray(rows) ? rows[0] : null;
+      if (!row) {
+        SRC.rowId = '';
+        srcSave();
+        srcRender();
+        return false;
+      }
+      SRC.rowId = row.id || '';
+      srcSave();
+      var data = srcParseTitle(row.title);
+      var changed = !!(data && srcMerge(data));
+      /* 메모를 입력 중이면 화면을 다시 그리지 않습니다(커서·미저장 글 보존). */
+      var box = srcById('srcCards');
+      var typing = box && document.activeElement && box.contains(document.activeElement);
+      if (!typing) srcRender();
+      else if (changed) srcSave();
+      return true;
+    }).catch(function () {
+      SRC.busy = false;
+      return false;
+    });
+  }
+
+  function srcSyncSoon() {
+    if (SRC.timer) clearTimeout(SRC.timer);
+    SRC.timer = setTimeout(function () { SRC.timer = 0; srcPush(); }, 900);
+  }
+
+  function srcPush() {
+    if (!SB.connected) return Promise.resolve(false);
+    if (SRC.pushing) return Promise.resolve(false);
+    SRC.pushing = true;
+    var sentAt = Date.now();
+    var title = SRC_MARK + ':' + JSON.stringify(srcPayload());
+
+    function finish(ok) {
+      SRC.pushing = false;
+      if (SRC.lastChange > sentAt) srcSyncSoon();
+      if (!ok) toast('서버 저장 실패 · 이 기기에는 저장됐어요', 3000);
+      return ok;
+    }
+
+    if (SRC.rowId) {
+      return sbPatch('office_tasks', SRC.rowId, { title: title, updated_at: new Date().toISOString() })
+        .then(function () { return finish(true); }, function (e) {
+          /* 행이 다른 곳에서 지워졌으면(404) 새로 만듭니다. */
+          if (e && e.status === 404) { SRC.rowId = ''; srcSave(); SRC.pushing = false; return srcPush(); }
+          return finish(false);
+        });
+    }
+
+    /* 아직 행이 없으면 한 번 찾아보고, 없을 때만 만듭니다(두 기기가 동시에 만들지 않게). */
+    var find = '/rest/v1/office_tasks?select=id&title=like.' +
+      encodeURIComponent(SRC_MARK + '*') + '&limit=1';
+    return sbRequest(find).then(function (rows) {
+      var hit = Array.isArray(rows) ? rows[0] : null;
+      if (hit && hit.id) {
+        SRC.rowId = hit.id;
+        srcSave();
+        return sbPatch('office_tasks', hit.id, { title: title, updated_at: new Date().toISOString() });
+      }
+      return sbInsert('office_tasks', {
+        id: uid(), title: title, owner: 'director', done: true,
+        due_date: null, created_at: new Date().toISOString()
+      }).then(function (res) {
+        var row = Array.isArray(res) ? res[0] : res;
+        if (row && row.id) { SRC.rowId = row.id; srcSave(); }
+      });
+    }).then(function () { return finish(true); }, function () { return finish(false); });
+  }
+
+  /* ---------------- 🧮 1688 마진 계산기 ---------------- */
+  var SRC_CALC_IDS = ['cny', 'rate', 'price', 'ship', 'forward', 'fee', 'etc'];
+  var SRC_CALC_EL = { cny: 'cnyInput', rate: 'rateInput', price: 'priceInput', ship: 'shipSelect',
+                     forward: 'forwardInput', fee: 'feeInput', etc: 'etcInput' };
+
+  function srcCalcLoad() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(SRC_CALC_LS) || 'null'); } catch (e) { saved = null; }
+    SRC_CALC_IDS.forEach(function (k) {
+      var node = srcById(SRC_CALC_EL[k]);
+      if (!node) return;
+      var v = saved && saved[k] !== undefined ? saved[k] : SRC_CALC_DEFAULT[k];
+      node.value = v;
+    });
+  }
+
+  function srcCalcRead() {
+    var o = {};
+    SRC_CALC_IDS.forEach(function (k) {
+      var node = srcById(SRC_CALC_EL[k]);
+      o[k] = node ? node.value : SRC_CALC_DEFAULT[k];
+    });
+    return o;
+  }
+
+  function srcCalcUpdate() {
+    var f = srcCalcRead();
+    var cny = parseFloat(f.cny) || 0;
+    var rate = parseFloat(f.rate) || 0;
+    var price = parseFloat(f.price) || 0;
+    var ship = parseFloat(f.ship) || 0;
+    var forward = parseFloat(f.forward) || 0;
+    var feePct = parseFloat(f.fee) || 0;
+    var etc = parseFloat(f.etc) || 0;
+
+    var cost = Math.round(cny * rate);
+    var vat = Math.round(price * 10 / 110);          /* 판매가에 포함된 부가세 10% */
+    var fee = Math.round(price * feePct / 100);      /* 쿠팡 수수료(판매가 기준) */
+    var profitPlain = price - fee - ship - cost;     /* 일반: 부가세·배대지·기타 제외 */
+    var profit = price - vat - fee - ship - cost - forward - etc;   /* 보수: 부가세 포함 */
+    var marginPlain = price > 0 ? (profitPlain / price) * 100 : 0;
+    var margin = price > 0 ? (profit / price) * 100 : 0;
+    var fixed = cost + ship + forward + etc;
+    var denom = 1 - feePct / 100 - 10 / 110;
+    var bep = denom > 0 ? Math.round(fixed / denom) : 0;
+
+    function put(id, text) { var n = srcById(id); if (n) n.textContent = text; }
+    put('calcCost', srcWon(cost));
+    put('calcVat', srcWon(vat));
+    put('calcFee', srcWon(fee));
+    put('calcShip', srcWon(ship));
+    put('calcForward', srcWon(forward));
+    put('calcEtc', srcWon(etc));
+    put('calcProfit', srcWon(profit));
+    put('calcMargin', srcPct(margin));
+    put('calcMarginPlain', srcPct(marginPlain));
+    put('calcProfitPlain', srcWon(profitPlain));
+    put('calcBep', srcWon(bep));
+
+    var hero = srcById('calcProfit');
+    if (hero) {
+      hero.classList.toggle('loss', profit < 0);
+      hero.classList.toggle('thin', profit >= 0 && margin < 15);
+    }
+    var note = srcById('calcNote');
+    if (note) {
+      if (price <= 0) note.textContent = '기획 판매가를 넣으면 바로 계산합니다.';
+      else if (denom <= 0) note.textContent = '수수료율이 너무 높아 손익분기 판매가를 계산할 수 없습니다.';
+      else if (profit < 0) note.textContent = '이 조합은 손실입니다 — 손익분기 ' + srcWon(bep) + ' 이상으로 판매가를 올리거나 단가·물류비를 낮춰야 합니다.';
+      else note.textContent = '손익분기 판매가 ' + srcWon(bep) + ' · 지금 판매가는 그보다 ' + srcWon(price - bep) + ' 높습니다.';
+    }
+
+    try { localStorage.setItem(SRC_CALC_LS, JSON.stringify(f)); } catch (e) { /* ignore */ }
+  }
+
+  function srcCalcReset() {
+    SRC_CALC_IDS.forEach(function (k) {
+      var node = srcById(SRC_CALC_EL[k]);
+      if (node) node.value = SRC_CALC_DEFAULT[k];
+    });
+    srcCalcUpdate();
+    toast('계산기를 기본값으로 되돌렸어요 · 12/3 하루 팀장 지렛대 기준');
+  }
+
+  /* ---------------- 시작 · 이벤트 ---------------- */
+  function srcInit() {
+    srcLoad();
+    srcCalcLoad();
+    srcSetView(SRC.view);
+    srcRender();
+
+    document.querySelectorAll('.src-tab').forEach(function (b) {
+      b.addEventListener('click', function () { srcSetView(b.getAttribute('data-src-view')); });
+    });
+
+    var cards = srcById('srcCards');
+    if (cards) {
+      cards.addEventListener('click', function (e) {
+        var t = e.target;
+        var card = t.closest ? t.closest('[data-src-id]') : null;
+        var id = card ? card.getAttribute('data-src-id') : '';
+        var dec = t.closest ? t.closest('[data-dec]') : null;
+        if (dec && id) { srcDecide(id, dec.getAttribute('data-dec')); return; }
+        var del = t.closest ? t.closest('[data-del-img]') : null;
+        if (del) { srcPhotoDel(del.getAttribute('data-del-img')); return; }
+        var zoom = t.closest ? t.closest('[data-zoom]') : null;
+        if (zoom) { srcOpenPhoto(zoom.getAttribute('data-zoom'), zoom.getAttribute('data-zoom-cap') || ''); return; }
+      });
+      cards.addEventListener('change', function (e) {
+        var t = e.target;
+        var up = t.closest ? t.closest('[data-src-upload]') : null;
+        if (up) {
+          var f = up.files && up.files[0];
+          var id = up.getAttribute('data-src-upload');
+          up.value = '';
+          if (f) srcPhotoHandle(id, f);
+          return;
+        }
+        var memo = t.closest ? t.closest('[data-src-memo]') : null;
+        if (memo) srcMemo(memo.getAttribute('data-src-memo'), memo.value);
+      });
+      cards.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        var memo = e.target && e.target.closest ? e.target.closest('[data-src-memo]') : null;
+        if (!memo) return;
+        e.preventDefault();
+        memo.blur();   /* blur → change → 저장 */
+      });
+    }
+
+    var modal = srcById('srcModal');
+    if (modal) {
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal || (e.target && e.target.id === 'srcModalClose')) srcClosePhoto();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var box = srcById('srcModal');
+      if (box && !box.hidden) srcClosePhoto();
+    });
+
+    SRC_CALC_IDS.forEach(function (k) {
+      var node = srcById(SRC_CALC_EL[k]);
+      if (!node) return;
+      node.addEventListener('input', srcCalcUpdate);
+      node.addEventListener('change', srcCalcUpdate);
+    });
+    var reset = srcById('srcCalcReset');
+    if (reset) reset.addEventListener('click', srcCalcReset);
+  }
+
   /* ---------------- supabase ---------------- */
   function sbBase() { return (state.supabase.url || '').replace(/\/+$/, ''); }
   function sbHeaders(extra) {
@@ -5752,6 +6378,8 @@
       if (state.view === 'youtube') pullYtAuto().catch(function () {});
       /* v56 — 블로그 탭을 보고 있었다면 블로그 RSS 스냅샷도 한 번 받아 옵니다. */
       if (state.view === 'blog') pullBlogSnapshot().catch(function () {});
+      /* v58 — 소싱 탭을 보고 있었다면 소싱 상태 행도 한 번 받아 옵니다. */
+      if (state.view === 'sourcing') { srcRender(); srcPull().catch(function () {}); }
     }).catch(function (e) {
       setServerState('err', e && e.status === 404
         ? '테이블이 없습니다 · 스키마 SQL을 먼저 실행해 주세요'
@@ -5789,6 +6417,8 @@
     if (state.view === 'tasks' || state.view === 'approval' || SB.tick % 5 === 0) pullTasks().catch(function () {});
     if (state.view === 'youtube' && SB.tick % 10 === 0) pullYtAuto().catch(function () {});
     if (state.view === 'blog' && SB.tick % 10 === 0) pullBlogSnapshot().catch(function () {});
+    /* v58 — 소싱 탭을 보고 있을 때만 1분에 한 번 소싱 상태 행을 다시 받습니다. */
+    if (state.view === 'sourcing' && SB.tick % 10 === 0) srcPull().catch(function () {});
     /* 회의실 채팅이 화면에 보일 때만(회의실 탭·PC 2단) 읽음 기록·현황을 맞춥니다(각각 20초에 한 번 이내). */
     if (chatVisible()) {
       markRead(state.room);
@@ -5888,7 +6518,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v57';
+  var APP_VERSION = 'v58';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -7932,6 +8562,7 @@
     renderBlog();
     renderDeliverables();
     renderPhotoStrip();
+    srcInit();
     if (el.meNote) el.meNote.textContent = pnameOf(ME.id);
     if (el.sbMember) el.sbMember.value = ME.id;
     bind();
