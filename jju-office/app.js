@@ -236,6 +236,46 @@
     }
   }
 
+  /* ---------------- ↩ 답글(인용) — v59 ----------------
+     office_messages 에 새 컬럼(reply_to)을 만들 DDL 권한이 없어서, 인용 정보를 본문 첫 줄에
+     사람이 그대로 읽어도 되는 한 줄로 남기고 앱이 그 줄을 말풍선 위 인용 블록으로 그립니다.
+       ↩ 하루 팀장 · 오후 3:52 「원문 앞 48자…」
+       실제 답글 내용
+     이 형식을 모르는 기기·봇은 그냥 글 두 줄로 읽습니다(깨지지 않음). */
+  var REPLY_LINE = /^↪ ([^\n]{1,40}?) · ([^\n]{1,26}?) 「([^」\n]{0,90})」\n/;
+  var REPLY_MAX = 48;
+
+  function replySnippet(body, max) {
+    var plain = String(body || '').replace(REPLY_LINE, '').replace(/[「」]/g, ' ');
+    var chars = Array.from(plain.replace(/\s+/g, ' ').trim());
+    var n = max || REPLY_MAX;
+    if (chars.length <= n) return chars.join('');
+    return chars.slice(0, n - 1).join('') + '…';
+  }
+
+  /* 본문 → { quote: { who, at, snip } | null, text } — 인용 줄을 떼고 나머지를 돌려줍니다. */
+  function splitReply(m) {
+    var body = (m && m.body) || '';
+    var hit = REPLY_LINE.exec(body);
+    if (!hit) return { quote: null, text: body };
+    return { quote: { who: hit[1], at: hit[2], snip: hit[3] }, text: body.slice(hit[0].length) };
+  }
+
+  /* 화면에 보여 줄 본문(인용 줄 제외) */
+  function msgText(m) { return splitReply(m).text; }
+
+  function authorLabel(m) {
+    if (!m) return '비서';
+    if (m.author_name) return m.author_name;
+    if (PEOPLE[m.author]) return pname(PEOPLE[m.author]);
+    return '비서';
+  }
+
+  function replyHeader(orig) {
+    return '↪ ' + clipText(authorLabel(orig), 18) + ' · ' + timeLabel(orig.created_at) +
+      ' 「' + replySnippet(orig.body) + '」\n';
+  }
+
   function savePack(msgs) {
     return {
       theme: state.theme,
@@ -970,6 +1010,64 @@
       .sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
   }
 
+  /* ---------------- ↩ 답글 상태 (v59) ---------------- */
+  var REPLY = { to: null };
+
+  function msgById(id) {
+    for (var i = 0; i < state.messages.length; i++) {
+      if (state.messages[i].id === id) return state.messages[i];
+    }
+    return null;
+  }
+
+  /* 답글 대상 잡기 — 말풍선의 ↩ 버튼과 오피스 맵 시트가 부릅니다.
+     원문이 다른 방에 있으면 그 방으로 옮겨 놓고 입력창에 포커스를 줍니다. */
+  function beginReply(m, opts) {
+    if (!m) return;
+    REPLY.to = {
+      id: m.id,
+      who: authorLabel(m),
+      at: timeLabel(m.created_at),
+      snip: replySnippet(m.body)
+    };
+    var box = el.chatInput;
+    if (m.room && ROOMS[m.room] && m.room !== state.room) selectRoom(m.room);
+    paintReplyBar();
+    if (opts && opts.focus === false) return;
+    if (box) {
+      try { box.focus({ preventScroll: false }); } catch (e) { box.focus(); }
+    }
+  }
+
+  function cancelReply(opts) {
+    REPLY.to = null;
+    paintReplyBar();
+    if (!(opts && opts.quiet) && el.chatInput) el.chatInput.focus();
+  }
+
+  function paintReplyBar() {
+    var bar = el.replyBar;
+    if (!bar) return;
+    var to = REPLY.to;
+    bar.hidden = !to;
+    if (el.chatInput) {
+      el.chatInput.placeholder = to
+        ? to.who + '에게 답글 · 한 줄로'
+        : ((ROOMS[state.room] || {}).placeholder || '지시를 한 줄로');
+    }
+    if (!to) return;
+    if (el.replyWho) el.replyWho.textContent = to.who + '에게 답글';
+    if (el.replySnip) el.replySnip.textContent = to.snip || '(사진)';
+  }
+
+  /* 답글 본문 만들기 — 인용 줄 + 실제 내용 */
+  function replyBody(orig, text) {
+    var head = orig
+      ? replyHeader(orig)
+      : ('↪ ' + clipText(REPLY.to.who, 18) + ' · ' + REPLY.to.at + ' 「' + (REPLY.to.snip || '') + '」\n');
+    return head + (text || '📷 사진');
+  }
+
   function renderChat() {
     var log = el.chatLog;
     var list = roomMessages(state.room);
@@ -988,8 +1086,10 @@
 
     list.forEach(function (m) {
       var p = PEOPLE[m.author] || { name: m.author_name || m.author, initial: '·', cls: 'p-boss', device: '' };
+      var sp = splitReply(m);
       var row = document.createElement('div');
       row.className = 'msg' + (m.author === 'boss' ? ' boss' : '');
+      row.setAttribute('data-msg-id', m.id);
 
       var av = document.createElement('div');
       av.className = 'avatar ' + p.cls;
@@ -1026,10 +1126,22 @@
 
       var bub = document.createElement('div');
       bub.className = 'bubble';
-      if (m.body) {
+      /* v59 — 인용 답글이면 말풍선 맨 위에 원문 한 줄을 먼저 그립니다(카카오톡 인용과 같은 모양). */
+      if (sp.quote) {
+        var q = document.createElement('div');
+        q.className = 'bubble-quote';
+        var qh = document.createElement('b');
+        qh.textContent = '↪ ' + sp.quote.who + ' · ' + sp.quote.at;
+        var qs = document.createElement('span');
+        qs.textContent = sp.quote.snip;
+        q.appendChild(qh);
+        q.appendChild(qs);
+        bub.appendChild(q);
+      }
+      if (sp.text) {
         var tx = document.createElement('div');
         tx.className = 'bubble-text';
-        tx.textContent = m.body;
+        tx.textContent = sp.text;
         bub.appendChild(tx);
       }
       if (m.image_url) {
@@ -1047,6 +1159,17 @@
       var line = document.createElement('div');
       line.className = 'bubble-line';
       line.appendChild(bub);
+
+      /* v59 — 말풍선 오른쪽 작은 ↩ 로 이 글에 바로 답글 */
+      var rbtn = document.createElement('button');
+      rbtn.type = 'button';
+      rbtn.className = 'msg-reply';
+      rbtn.setAttribute('data-reply', m.id);
+      rbtn.setAttribute('aria-label', authorLabel(m) + ' 글에 답글');
+      rbtn.title = '이 글에 답글';
+      rbtn.textContent = '↪';
+      line.appendChild(rbtn);
+
       var uc = unreadCount(m);
       if (uc > 0) line.appendChild(readSpan(uc, m.id));
 
@@ -1081,14 +1204,20 @@
     if (!text && !photos.length) return;
     if (PHOTO.busy) { toast('사진을 준비하고 있어요 · 잠깐만 기다려 주세요'); return; }
 
+    /* v59 — 답글 중이면 본문 첫 줄에 인용 줄을 붙입니다(서버 컬럼 없이 저장). */
+    var reply = REPLY.to;
+    var orig = reply ? msgById(reply.id) : null;
     var msg = {
       id: uid(),
       room: state.room,
       author: 'boss',
       author_name: '쭈대표',
-      body: text,
+      body: reply ? replyBody(orig, text) : text,
       created_at: new Date().toISOString()
     };
+    if (reply) {
+      msg.reply_to = { id: reply.id, who: reply.who, at: reply.at, snip: reply.snip };
+    }
     if (photos.length) {
       /* 보내기 전에는 기기 저장용 data URL로 바로 보여 주고, 서버에 올라가면 공개 주소로 바꿉니다.
          v55 — 1장은 지금까지처럼 문자열, 2장 이상은 JSON 배열 문자열로 image_url 한 칸에 담습니다. */
@@ -1104,6 +1233,7 @@
     resizeInput();
     hideMentions();
     clearPhoto();
+    cancelReply({ quiet: true });   /* v59 — 보냈으면 답글 대상은 풀립니다 */
 
     /* 글을 보낸 직후 내 읽음을 남기고, 다른 사람의 읽음 현황을 바로 받아 옵니다(보고 있는 중). */
     markRead(msg.room, true);
@@ -4723,7 +4853,8 @@
     var txt = w.mood || w.cfg.duty;
     if (w.showLatest) {
       var last = latestBy(w.id);
-      if (last && last.body) txt = clipText(last.body, bubbleClip());
+      var plain = last ? msgText(last) : '';
+      if (last && (plain || last.image_url)) txt = clipText(plain || '📷 사진', bubbleClip());
     }
     if (txtEl.textContent === txt) return;
     txtEl.textContent = txt;
@@ -5068,7 +5199,10 @@
       bubTxt.className = 'bub-txt';
       bubTxt.textContent = c.duty;
       bub.appendChild(bubTxt);
-      bub.addEventListener('click', function () { openSheet(c.id); });
+      /* v59 — 말풍선을 누르면 그 보고에 바로 답글(시트의 답글 칸으로), 캐릭터를 누르면 상세. */
+      bub.addEventListener('click', function () {
+        openSheet(c.id, latestBy(c.id) ? 'reply' : '');
+      });
       if (bubbleLayer) bubbleLayer.appendChild(bub);
 
       var body = document.createElement('span');
@@ -5201,7 +5335,7 @@
         last: last,
         place: place,
         short: floorShort(roomKey, c.place),
-        status: last ? clipText(last.body, 22) : c.duty
+        status: last ? clipText(msgText(last) || '📷 사진', 22) : c.duty
       };
     });
 
@@ -5261,7 +5395,10 @@
     });
   }
 
-  function openSheet(id) {
+  /* 오피스 맵 시트에서 바로 답장하는 대상 — v59 */
+  var SHEET = { id: '', last: null };
+
+  function openSheet(id, mode) {
     var c = MAP_CAST.filter(function (x) { return x.id === id; })[0];
     if (!c || !el.mapSheet) return;
     var p = PEOPLE[id];
@@ -5281,13 +5418,13 @@
       el.sheetRole.hidden = false;
       el.sheetRole.textContent = '👑 대표' + (apvN ? ' · 결재 ' + apvN + '건 대기' : ' · 결재 대기 없음');
       el.sheetBody.textContent = last
-        ? clipText(last.body, 220)
+        ? clipText(msgText(last) || '📷 사진', 220)
         : '최상층 대표실에서 전사 의사결정을 총괄합니다. 결재함에서 [승인]·[보류]·[반려] 한 번이면 지시가 담당 비서에게 내려갑니다.';
     } else {
       el.sheetMeta.textContent = p.device + ' · ' + (here || (last && ROOM_LABEL[last.room] ? ROOM_LABEL[last.room] : c.place));
       el.sheetRole.hidden = true;
       el.sheetBody.textContent = last
-        ? clipText(last.body, 220)
+        ? clipText(msgText(last) || '📷 사진', 220)
         : '아직 올린 보고가 없습니다. 회의실에서 ' + pname(p) + '에게 지시하면 최근 보고가 여기에 뜹니다.';
     }
 
@@ -5299,12 +5436,90 @@
       b.setAttribute('aria-current', hereRoom ? 'true' : 'false');
     });
 
+    /* v59 — 최근 보고가 있으면 그 자리에서 바로 답글을 쓰는 칸을 내려 줍니다. */
+    SHEET.id = id;
+    SHEET.last = last || null;
+    if (el.sheetReply) {
+      el.sheetReply.hidden = !last;
+      el.sheetReply.classList.remove('is-done');
+      if (el.sheetReplyHint) {
+        el.sheetReplyHint.textContent = last
+          ? (ROOM_LABEL[last.room] || '회의실') + '에 인용 답글로 올라갑니다'
+          : '';
+      }
+    }
+    if (el.sheetReplyInput) {
+      el.sheetReplyInput.value = '';
+      el.sheetReplyInput.placeholder = last
+        ? authorLabel(last) + ' 보고에 한 줄 답글'
+        : '최근 보고가 없어 답글을 달 수 없어요';
+    }
+
     el.mapSheet.hidden = false;
+    el.mapSheet.classList.toggle('sheet-reply-focus', mode === 'reply' && !!last);
+
+    /* 말풍선을 눌러 연 경우(답글 모드)에는 답글 칸에 바로 커서를 둡니다. */
+    if (mode === 'reply' && last && el.sheetReplyInput) {
+      setTimeout(function () {
+        try { el.sheetReplyInput.focus({ preventScroll: true }); } catch (e) { el.sheetReplyInput.focus(); }
+        try { el.sheetReplyInput.scrollIntoView({ block: 'nearest' }); } catch (e2) { /* scrollIntoView 없는 브라우저는 그냥 둡니다 */ }
+      }, 140);
+    }
   }
 
   function closeSheet() {
-    if (el.mapSheet) el.mapSheet.hidden = true;
+    if (el.mapSheet) {
+      el.mapSheet.hidden = true;
+      el.mapSheet.classList.remove('sheet-reply-focus');
+    }
+    SHEET.id = '';
+    SHEET.last = null;
+    if (el.sheetReplyInput) el.sheetReplyInput.blur();
   }
+
+  /* 오피스 맵 시트의 답글 보내기 (v59) — 대회의실·라운지 등 원문이 있던 방으로 인용 답글을 올립니다. */
+  function sendSheetReply() {
+    var last = SHEET.last;
+    if (!last) { toast('최근 보고가 없어 답글을 달 수 없어요'); return; }
+    var box = el.sheetReplyInput;
+    var text = box ? String(box.value || '').trim() : '';
+    if (!text) { toast('답글 내용을 한 줄 적어 주세요'); if (box) box.focus(); return; }
+
+    var room = ROOMS[last.room] ? last.room : state.room;
+    var msg = {
+      id: uid(),
+      room: room,
+      author: 'boss',
+      author_name: '쭈대표',
+      body: replyHeader(last) + text,
+      created_at: new Date().toISOString(),
+      reply_to: { id: last.id, who: authorLabel(last), at: timeLabel(last.created_at), snip: replySnippet(last.body) }
+    };
+    var who = authorLabel(last);
+    if (box) box.value = '';
+    addMessage(msg);
+    goRoom(room);
+    deliverText(msg, who + ' 보고에 답글을 남겼어요');
+  }
+
+  /* 글 하나를 서버로 보내고 읽음을 남깁니다(글 전용 — 오피스 맵 답글이 씁니다). */
+  function deliverText(msg, okText) {
+    var ok = okText || '보냈어요';
+    markRead(msg.room, true);
+    pullReads(msg.room, true).catch(function () {});
+    if (!SB.connected || !state.supabase.url || !state.supabase.key) {
+      toast(ok + ' · 기기에 저장했어요(AI 서버 연결 전)', 3200);
+      return;
+    }
+    insertMessage(msg, false).then(function (res) {
+      markAuthorRead(msg.room, msg.author, serverStamp(res, msg));
+      flashServer('ok');
+      toast(ok);
+    }).catch(function () {
+      toast('서버 전송 실패 · 기기에는 저장했어요');
+    });
+  }
+
 
   function selectRoom(room) {
     if (!ROOMS[room]) return;
@@ -6549,7 +6764,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v58';
+  var APP_VERSION = 'v59';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
@@ -7919,6 +8134,16 @@
     el.sheetTime = document.getElementById('sheetTime');
     el.sheetRooms = document.getElementById('sheetRooms');
     el.sheetClose = document.getElementById('sheetClose');
+    /* v59 — 답글(인용) UI */
+    el.replyBar = document.getElementById('replyBar');
+    el.replyWho = document.getElementById('replyWho');
+    el.replySnip = document.getElementById('replySnip');
+    el.replyCancel = document.getElementById('replyCancel');
+    el.sheetReply = document.getElementById('sheetReply');
+    el.sheetReplyInput = document.getElementById('sheetReplyInput');
+    el.sheetReplyHint = document.getElementById('sheetReplyHint');
+    el.sheetReplySend = document.getElementById('sheetReplySend');
+    el.sheetReplyOpen = document.getElementById('sheetReplyOpen');
     el.kwList = document.getElementById('kwList');
     el.dirRows = document.getElementById('dirRows');
     el.dirProgress = document.getElementById('dirProgress');
@@ -8128,9 +8353,50 @@
     }
     if (el.sheetClose) el.sheetClose.addEventListener('click', closeSheet);
 
+    /* v59 — ↩ 답글: 답글 바 취소 · 시트 답글 보내기/회의실에서 이어 쓰기 */
+    if (el.replyCancel) el.replyCancel.addEventListener('click', function () { cancelReply(); });
+    if (el.sheetReplySend) el.sheetReplySend.addEventListener('click', sendSheetReply);
+    if (el.sheetReplyOpen && el.sheetReplyInput) {
+      el.sheetReplyOpen.addEventListener('click', function () {
+        var last = SHEET.last;
+        var text = String(el.sheetReplyInput.value || '').trim();
+        closeSheet();
+        if (!last) return;
+        goRoom(last.room);
+        beginReply(last);
+        if (text && el.chatInput) {
+          el.chatInput.value = text;
+          resizeInput();
+        }
+      });
+    }
+    if (el.sheetReplyInput) {
+      el.sheetReplyInput.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+        e.preventDefault();
+        sendSheetReply();
+      });
+    }
+    /* Esc 로 답글 취소(입력 중일 때만) — 다른 단축키는 건드리지 않습니다 */
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !REPLY.to) return;
+      if (el.chatInput && document.activeElement === el.chatInput) {
+        e.preventDefault();
+        cancelReply();
+      }
+    });
+
     /* 💬 노란 읽음 배지 → 읽음 상세 팝오버 (v42) — 이미 받아 둔 값만 씁니다(요청 0건). */
     if (el.chatLog) {
       el.chatLog.addEventListener('click', function (e) {
+        /* v59 — 말풍선 옆 ↩ 를 누르면 그 글에 답글 */
+        var rbtn = e.target && e.target.closest ? e.target.closest('[data-reply]') : null;
+        if (rbtn) {
+          e.stopPropagation();
+          var target = msgById(rbtn.getAttribute('data-reply'));
+          if (target) beginReply(target);
+          return;
+        }
         var badge = e.target && e.target.closest ? e.target.closest('.unread-count[data-unread]') : null;
         if (!badge) return;
         e.stopPropagation();

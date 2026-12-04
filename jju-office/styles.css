@@ -5752,3 +5752,231 @@ body.src-modal-open { overflow: hidden; }
   .src-dec-btn { font-size: 11.5px; }
   .src-hero-num { font-size: 26px; }
 }
+
+/* ============================================================
+   ↩ 답글(인용) — v59
+   · 말풍선 인용 블록 · 말풍선 옆 ↩ 버튼 · 입력창 위 답글 바
+   · 오피스 맵 시트의 바로 답글 칸
+   ============================================================ */
+
+/* 말풍선 맨 위 인용 블록 (카카오톡 인용과 같은 모양) */
+.bubble-quote {
+  display: block;
+  margin: 0 0 6px;
+  padding: 5px 8px 5px 9px;
+  border-left: 3px solid rgba(199, 154, 59, .8);
+  border-radius: 0 9px 9px 0;
+  background: rgba(199, 154, 59, .13);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.bubble-quote b {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--brown-2);
+  letter-spacing: -.2px;
+}
+
+.bubble-quote span {
+  display: block;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.msg.boss .bubble-quote {
+  border-left-color: rgba(255, 243, 220, .85);
+  background: rgba(255, 248, 236, .17);
+}
+
+.msg.boss .bubble-quote b { color: #FFF3DC; }
+.msg.boss .bubble-quote span { color: rgba(255, 248, 236, .88); }
+
+html[data-theme="dark"] .bubble-quote { background: rgba(199, 154, 59, .16); }
+html[data-theme="dark"] .bubble-quote b { color: var(--gold); }
+
+/* 말풍선 옆 작은 ↩ 버튼 — 터치에서도 누를 수 있게 30px(굵은 포인터는 38px) */
+.msg-reply {
+  flex: none;
+  align-self: flex-end;
+  margin-bottom: 1px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--brown);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  opacity: .4;
+  transition: opacity .15s ease, transform .12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.msg-reply:hover,
+.msg-reply:focus-visible {
+  opacity: 1;
+  transform: scale(1.06);
+  border-color: rgba(199, 154, 59, .7);
+}
+
+.msg-reply:active { transform: scale(.92); }
+
+html[data-theme="dark"] .msg-reply { color: var(--gold); }
+
+@media (pointer: coarse) {
+  .msg-reply { width: 38px; height: 38px; opacity: .55; font-size: 16px; }
+}
+
+/* 입력창 위 답글 바 */
+.reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 8px 7px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(199, 154, 59, .45);
+  background: rgba(199, 154, 59, .12);
+  animation: replyBarIn .16s ease;
+}
+
+.reply-bar[hidden] { display: none; }
+
+@keyframes replyBarIn {
+  from { transform: translateY(4px); opacity: .4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.reply-bar-ico {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(199, 154, 59, .22);
+  color: var(--brown-2);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.reply-bar-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.reply-bar-txt b {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--brown-2);
+  letter-spacing: -.2px;
+}
+
+.reply-bar-txt span {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reply-bar-x {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+html[data-theme="dark"] .reply-bar-txt b,
+html[data-theme="dark"] .reply-bar-ico { color: var(--gold); }
+
+/* 오피스 맵 시트의 바로 답글 칸 */
+.sheet-reply { margin: 10px 0 0; }
+.sheet-reply[hidden] { display: none; }
+
+.sheet-reply textarea {
+  width: 100%;
+  min-height: 56px;
+  max-height: 140px;
+  resize: vertical;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.sheet-reply textarea:focus {
+  border-color: rgba(199, 154, 59, .75);
+  box-shadow: 0 0 0 2px rgba(199, 154, 59, .18);
+}
+
+.sheet-reply-hint {
+  margin: 5px 0 0;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.sheet-reply-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.sheet-reply-send {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #96612C, #7A4A1E);
+  color: #FFF8EC;
+  font-size: 13.5px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(140, 90, 40, .22);
+}
+
+.sheet-reply-send:active { transform: translateY(1px); }
+
+.sheet-reply-open {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card-soft);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-sheet-panel.sheet-reply-focus .sheet-reply {
+  padding: 8px;
+  margin: 10px -8px 0;
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px rgba(199, 154, 59, .35);
+  background: var(--card);
+}

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 <div class="app" id="app">
@@ -132,7 +132,7 @@
             <div class="map-figs" id="mapFigs"></div>
             <div class="map-bubbles" id="mapBubbles"></div>
           </div>
-          <p class="map-legend">💡 층을 누르면 입장 · 캐릭터를 누르면 최근 보고 · 위치는 최신 보고 기준</p>
+          <p class="map-legend">💡 층을 누르면 입장 · 말풍선을 누르면 그 보고에 바로 답글 · 캐릭터를 누르면 최근 보고</p>
         </div>
       </div>
 
@@ -153,6 +153,14 @@
         <div class="room-meta" id="roomMeta">🏛️ 주드 총괄이사 · 하루 팀장 · 다온 과장 · 로이 대리 · 4명</div>
         <div class="chat-log" id="chatLog" aria-live="polite"></div>
         <div class="composer-wrap">
+          <div class="reply-bar" id="replyBar" hidden>
+            <span class="reply-bar-ico" aria-hidden="true">↪</span>
+            <div class="reply-bar-txt">
+              <b id="replyWho"></b>
+              <span id="replySnip"></span>
+            </div>
+            <button type="button" class="reply-bar-x" id="replyCancel" aria-label="답글 취소" title="답글 취소">✕</button>
+          </div>
           <div class="photo-strip" id="photoStrip" hidden>
             <div class="photo-strip-head">
               <span class="photo-title">보낼 사진 <b id="photoCount"></b></span>
@@ -842,6 +850,15 @@
         <p id="sheetBody"></p>
         <span class="sheet-time" id="sheetTime"></span>
       </div>
+      <div class="sheet-reply" id="sheetReply" hidden>
+        <span class="sheet-label">↪ 이 보고에 바로 답글</span>
+        <textarea id="sheetReplyInput" rows="2" maxlength="1200" aria-label="이 보고에 달 답글"></textarea>
+        <p class="sheet-reply-hint" id="sheetReplyHint"></p>
+        <div class="sheet-reply-actions">
+          <button type="button" class="sheet-reply-send" id="sheetReplySend">↪ 답글 보내기</button>
+          <button type="button" class="sheet-reply-open" id="sheetReplyOpen">회의실에서 이어 쓰기</button>
+        </div>
+      </div>
       <p class="sheet-guide">방을 고르면 회의실로, 결재함을 고르면 결정 화면으로 이동합니다.</p>
       <div class="sheet-rooms" id="sheetRooms">
         <button type="button" data-map-room="grand">🏛️ 대회의실</button>
@@ -1000,6 +1017,6 @@
 </script>
 <!-- v57 유튜브 API 모듈 — app.js 보다 먼저 실행되어야 초기화 때 바로 씁니다 -->
 <script src="yt_api_module.js?v=57" defer></script>
-<script src="app.js?v=58" defer></script>
+<script src="app.js?v=59" defer></script>
 </body>
 </html>
