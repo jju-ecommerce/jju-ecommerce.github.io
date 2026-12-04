@@ -31,6 +31,7 @@ OG_IMAGE = SITE_URL + "img/cover-560.png"
 
 YOUTUBE = "https://youtube.com/@JJU_E-Commerce"
 OPENCHAT = "https://open.kakao.com/o/gBuNbkXi"
+KMONG = "https://kmong.com/gig/869963"
 CHATGPT = "https://chatgpt.com/"
 CLAUDE = "https://claude.ai/new"
 PDF_MOBILE = "https://drive.google.com/file/d/167v6ieCETbFTs1pqgTeuYcKuFcqBJEqf/view"
@@ -665,6 +666,26 @@ p.act{margin:0 0 16px;padding:13px 15px;border-radius:13px;background:var(--crea
 .pdf-mini a{color:#B9C6DA;text-decoration:none;border-bottom:1px solid rgba(185,198,218,.35);white-space:nowrap}
 .pdf-mini .sep{color:#5C6B84;padding:0 2px}
 
+/* ── 유료 완결판 전자책(크몽) ─────────────────────── */
+.btn-kmong{background:linear-gradient(180deg,#F7C56B,#E08A0C);color:#1A1206;box-shadow:0 8px 22px rgba(217,119,6,.32);min-height:56px;font-size:16px;padding:12px 10px}
+.btn-kmong .ico{font-size:19px}
+.ebook-top{margin:18px 0 0;padding:15px 14px 14px;border-radius:18px;background:linear-gradient(180deg,rgba(240,169,59,.17),rgba(240,169,59,.05));border:1.5px solid rgba(240,169,59,.55);text-align:left}
+.eb-badge{display:inline-block;font-size:11.5px;font-weight:700;color:#1A1206;background:linear-gradient(180deg,#F5B957,#E08A0C);border-radius:999px;padding:5px 10px;line-height:1}
+.ebook-top .eb-title{margin:9px 0 5px;font-size:16.5px;font-weight:700;color:#fff;line-height:1.45;letter-spacing:-.03em}
+.ebook-top .eb-meta{margin:0 0 12px;font-size:13px;color:#C7D2E4;line-height:1.62}
+.ebook-call{margin:22px 0 0;padding:18px 16px 16px;border-radius:18px;border:1.5px solid rgba(240,169,59,.5);background:linear-gradient(180deg,rgba(240,169,59,.15),rgba(240,169,59,.04))}
+.ebook-call .ec-t{margin:0 0 8px;font-size:16.5px;font-weight:700;color:#FFD79A;line-height:1.5;letter-spacing:-.03em}
+.ebook-call p.ec-d{margin:0 0 14px;font-size:14.5px;line-height:1.78;color:#C7D2E4}
+#ebook{scroll-margin-top:70px}
+.ebook-box{margin:0;padding:24px 17px 18px;border-radius:22px;border:1.5px solid rgba(240,169,59,.55);background:linear-gradient(160deg,rgba(240,169,59,.2),rgba(240,169,59,.05) 58%,rgba(255,255,255,.02))}
+.ebook-nm{margin:0 0 6px;font-size:20.5px;font-weight:700;color:#fff;line-height:1.42;text-align:center;letter-spacing:-.035em}
+.ebook-price{margin:0 0 5px;text-align:center;font-size:15px;font-weight:700;color:#FFD79A;letter-spacing:-.02em}
+.ebook-sub{margin:0 0 16px;text-align:center;font-size:12.8px;line-height:1.65;color:#B9C6DA}
+.ebook-list{margin:0 0 16px;padding:0;list-style:none;display:grid;gap:7px}
+.ebook-list li{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);font-size:14.2px;line-height:1.62;color:#E5EAF3}
+.ebook-list li b{color:#FFD79A;font-weight:700;margin-right:4px}
+.ebook-note{margin:12px 0 0;padding:12px 13px;border-radius:12px;background:rgba(8,14,26,.5);border-left:3px solid rgba(240,169,59,.6);font-size:12.3px;line-height:1.72;color:#A9B7CC}
+
 /* ── 하단 ───────────────────────────────────────── */
 .cta{margin:34px 0 0;padding:26px 18px;border-radius:22px;background:linear-gradient(180deg,#1B2A45,#131E33);border:1px solid rgba(240,169,59,.28);text-align:center}
 .cta h2{margin:0 0 8px;font-size:21px;color:#fff;line-height:1.45;letter-spacing:-.03em}
@@ -704,6 +725,10 @@ p.act{margin:0 0 16px;padding:13px 15px;border-radius:13px;background:var(--crea
   .btn-ai,.btn-ghost{font-size:14.5px;min-height:48px;gap:5px;padding:10px 4px}
   .btn-ai .ico,.btn-ghost .ico{font-size:17px}
   .quick .btn-nav{min-height:54px;font-size:15.5px;padding-left:13px}
+  .ebook-top .eb-title{font-size:15.5px}
+  .ebook-nm{font-size:18px}
+  .ebook-list li{font-size:13.5px}
+  .ebook-call p.ec-d{font-size:14px}
   .zone-head h2{font-size:21px}
   .zone-head p{font-size:14px}
   .book-sec{padding:20px 15px 17px;border-radius:18px}
@@ -891,6 +916,13 @@ HTML = f"""<!DOCTYPE html>
     <a class="btn btn-nav" href="#pdf"><span class="ico" aria-hidden="true">📥</span><span>소장용 PDF 받기</span></a>
   </div>
   <p class="byline"><b>쭈대표</b> — 오프라인 유통 18년(2008년~) · 온라인 셀러 만 3년·4년 차 진입(도매꾹 시작) · 쿠팡 반년<br>화려한 요행 대신 정직한 1원 계산으로 가족을 지키는 1인 쇼핑몰 첫걸음</p>
+
+  <div class="ebook-top">
+    <span class="eb-badge">실전 완결판</span>
+    <p class="eb-title">《4050 이커머스, 이 한 권으로 끝낸다》</p>
+    <p class="eb-meta">이 무료 지침서에 담지 못한 실행 순서 — 사업자등록·발주와 수입·정산과 세금까지 7장 + 부록 · 29,000원 · 크몽 전자책</p>
+    <a class="btn btn-kmong" href="{KMONG}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">📘</span><span>크몽에서 완결판 보기</span></a>
+  </div>
 </div></header>
 
 <div class="wrap zone" id="guide">
@@ -908,6 +940,12 @@ HTML = f"""<!DOCTYPE html>
   </nav>
 
 {BOOK_BODY}
+
+  <div class="ebook-call">
+    <p class="ec-t">지침서를 덮는 자리에서, 한 가지만 더</p>
+    <p class="ec-d">여기까지 읽으시고 "그래서 사업자등록은 어떻게 하고, 발주와 통관은, 정산과 세금은 어떻게 하지?"가 남으셨다면 — 이 페이지에 없는 그 실행 순서를 처음부터 끝까지 담아 정리한 책이 있습니다. 《4050 이커머스, 이 한 권으로 끝낸다》 · 29,000원 · 크몽 전자책</p>
+    <a class="btn btn-kmong" href="{KMONG}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">📘</span><span>완결판 전자책 보기 (29,000원)</span></a>
+  </div>
 
   <a class="top-link" href="#top">▲ 맨 위로</a>
 </div>
@@ -949,6 +987,31 @@ HTML = f"""<!DOCTYPE html>
     <a class="btn btn-pdf" id="pdfMain" href="{PDF_MOBILE}" target="_blank" rel="noopener" data-mobile="{PDF_MOBILE}" data-pc="{PDF_PC}" aria-label="소장용 무료 지침서 PDF 받기"><span class="ico" aria-hidden="true">📥</span><span class="pdf-txt"><b>소장용 무료 지침서 PDF 받기</b><em>가입·이메일 입력 없이 바로 열립니다</em></span></a>
     <p class="pdf-foot">페이지 안에서 본문 읽기와 프롬프트 복사가 모두 되니, PDF는 보관용으로만 쓰셔도 됩니다</p>
     <p class="pdf-mini">직접 선택: <a href="{PDF_MOBILE}" target="_blank" rel="noopener">모바일용(42장)</a><span class="sep">·</span><a href="{PDF_PC}" target="_blank" rel="noopener">PC용(29장)</a><span class="sep">·</span><a href="{PDF_PPTX}" target="_blank" rel="noopener">PPTX 편집본</a></p>
+  </div>
+</div>
+
+<div class="wrap zone" id="ebook">
+  <div class="zone-head">
+    <span class="zh">실전 완결판</span>
+    <h2>실행 순서까지 담은 한 권</h2>
+    <p>이 페이지의 무료 지침서는 계산식과 프롬프트를 압축한 핵심판입니다. 그 앞뒤의 실무 순서를 채운 책을 크몽에 올려 두었습니다.</p>
+  </div>
+  <div class="ebook-box">
+    <p class="ebook-nm">《4050 이커머스,<br>이 한 권으로 끝낸다》</p>
+    <p class="ebook-price">29,000원 · 크몽 전자책</p>
+    <p class="ebook-sub">본책 PC용 202쪽 · 모바일용·A4 인쇄용 각 214쪽 + 상품 등록 부록 29쪽</p>
+    <ul class="ebook-list">
+      <li><b>1장</b>시작 전 세팅 — 사업자등록·통신판매업·사업자 계좌와 카드</li>
+      <li><b>2장</b>도매와 소매 — 도매꾹·스마트스토어·쿠팡 비교</li>
+      <li><b>3장</b>팔리는 상품 고르기 — 소싱 철칙·인증·1688 가입과 검색</li>
+      <li><b>4장</b>망하지 않는 숫자 — 도착단가·공헌이익·최저가 방어선</li>
+      <li><b>5장</b>발주와 수입 — 샘플·배대지·CBM·사업자 통관</li>
+      <li><b>6장</b>AI로 상세페이지·카피·CS — 맞춤 지침과 프롬프트</li>
+      <li><b>7장</b>첫 판매·정산과 세금 — 부가세·종합소득세</li>
+      <li><b>부록</b>계산 시트 예시·프롬프트 18선·체크리스트·공식 확인 링크·상품 등록 매뉴얼 29쪽</li>
+    </ul>
+    <a class="btn btn-kmong" href="{KMONG}" target="_blank" rel="noopener noreferrer"><span class="ico" aria-hidden="true">📘</span><span>크몽에서 완결판 보기</span></a>
+    <p class="ebook-note">이 페이지의 본문·프롬프트 18선·PDF는 계속 무료입니다. 완결판은 사업자등록·발주·수입·정산·세금처럼 이 페이지에 없는 실무 순서를 채운 책이고, 수익이나 매출을 보장하지 않습니다. 가격·환불은 크몽 규정을 따르며, 크몽 결제 시에는 플랫폼 수수료 4.5%(VAT 포함)가 별도로 붙습니다.</p>
   </div>
 </div>
 
