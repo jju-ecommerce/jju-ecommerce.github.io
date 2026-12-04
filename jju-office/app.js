@@ -4851,11 +4851,19 @@
     var txtEl = w.bubble.querySelector('.bub-txt');
     if (!txtEl) return;
     var txt = w.mood || w.cfg.duty;
+    var hasReport = false;
     if (w.showLatest) {
       var last = latestBy(w.id);
       var plain = last ? msgText(last) : '';
-      if (last && (plain || last.image_url)) txt = clipText(plain || '📷 사진', bubbleClip());
+      if (last && (plain || last.image_url)) {
+        txt = clipText(plain || '📷 사진', bubbleClip());
+        hasReport = true;
+      }
     }
+    /* v59 — 지금 말풍선에 뜬 글이 최근 보고면 금테로 표시(누르면 그 보고에 바로 답글) */
+    w.bubble.classList.toggle('has-report', hasReport);
+    if (hasReport) w.bubble.setAttribute('title', '이 보고에 답글');
+    else w.bubble.removeAttribute('title');
     if (txtEl.textContent === txt) return;
     txtEl.textContent = txt;
     txtEl.classList.remove('is-pop');
@@ -5199,9 +5207,10 @@
       bubTxt.className = 'bub-txt';
       bubTxt.textContent = c.duty;
       bub.appendChild(bubTxt);
-      /* v59 — 말풍선을 누르면 그 보고에 바로 답글(시트의 답글 칸으로), 캐릭터를 누르면 상세. */
+      /* v59 — 말풍선을 누르면 그 보고에 바로 답글(시트의 답글 칸으로), 캐릭터를 누르면 상세.
+         지금 말풍선에 떠 있는 글(최근 보고)일 때만 답글로 열고, 이동·잡답 말풍선이면 상세를 엽니다. */
       bub.addEventListener('click', function () {
-        openSheet(c.id, latestBy(c.id) ? 'reply' : '');
+        openSheet(c.id, (w.showLatest && latestBy(c.id)) ? 'reply' : '');
       });
       if (bubbleLayer) bubbleLayer.appendChild(bub);
 

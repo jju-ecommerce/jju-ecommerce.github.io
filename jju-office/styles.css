@@ -5980,3 +5980,9 @@ html[data-theme="dark"] .reply-bar-ico { color: var(--gold); }
   box-shadow: 0 0 0 2px rgba(199, 154, 59, .35);
   background: var(--card);
 }
+
+/* v59 — 말풍선에 최근 보고가 떠 있을 때: 금테로 '눌러서 답글' 표시 */
+.map-bubble.has-report {
+  border-color: rgba(226, 187, 110, .58);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .38), 0 0 0 1px rgba(226, 187, 110, .18);
+}
