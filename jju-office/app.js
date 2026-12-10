@@ -5940,6 +5940,7 @@
     rowId: '',        /* office_tasks 의 __SOURCING_STATE__ 행 id */
     snapAt: '',       /* 스냅샷 기준 시각 */
     snapSource: '',   /* 스냅샷 출처(시트 이름·행 범위) */
+    snapEmpty: false, /* v66 — 마스터 시트가 비어 0종을 받았는지(이때는 기본 목록을 쓰지 않습니다) */
     snapFetchAt: 0,
     pulled: false,
     busy: false,
@@ -6007,7 +6008,7 @@
     return out;
   }
 
-  function srcItems() { return SRC.list.length ? SRC.list : SRC_FALLBACK_ITEMS; }
+  function srcItems() { return (SRC.list.length || SRC.snapEmpty) ? SRC.list : SRC_FALLBACK_ITEMS; }
 
   function srcSt(id) {
     return SRC.items[String(id)] || {};
@@ -6133,6 +6134,8 @@
     var parts = [];
     if (SRC.list.length) {
       parts.push('마스터 시트 ' + (SRC.snapAt ? srcWhen(SRC.snapAt) + ' 기준 · ' : '') + SRC.list.length + '종');
+    } else if (SRC.snapEmpty) {
+      parts.push('마스터 시트 ' + (SRC.snapAt ? srcWhen(SRC.snapAt) + ' 기준 · ' : '') + '0종 · 결정 끝');
     } else {
       parts.push('기본 목록 ' + srcItems().length + '종 · 서버 스냅샷 기다리는 중');
     }
@@ -6160,7 +6163,7 @@
       if (!list.length) {
         var emptyMsg;
         if (SRC.filter !== 'all') emptyMsg = '이 상태의 품목이 없습니다.';
-        else if (all.length) emptyMsg = '지금은 검토할 품목이 없습니다 · 새 소싱이 올라오면 여기에 뜹니다.';
+        else if (all.length || SRC.snapEmpty) emptyMsg = '지금은 검토할 품목이 없습니다 · 새 소싱이 올라오면 여기에 뜹니다.';
         else emptyMsg = '소싱 목록을 받는 중입니다 · 잠시 뒤 다시 열어 주세요.';
         box.innerHTML = '<p class="src-empty">' + emptyMsg + '</p>';
       } else {
@@ -6389,10 +6392,12 @@
   function srcSnapApply(data, meta) {
     if (!data) return false;
     var items = data.items || data.list;
-    if (!Array.isArray(items) || !items.length) return false;
-    var norm = srcNormItems(items);
-    if (!norm.length) return false;
+    var norm = srcNormItems(Array.isArray(items) ? items : []);
+    /* v66 — 마스터 시트가 비었을 때는 본부 스크립트가 empty:true 로 0종을 내려 보냅니다.
+       그 표시가 없는 빈 스냅샷은 '아직 못 받음'으로 보고 기존 목록을 그대로 둡니다. */
+    if (!norm.length && !data.empty) return false;
     SRC.list = norm;
+    SRC.snapEmpty = !norm.length;
     SRC.snapAt = data.at || (meta && meta.updated_at) || '';
     SRC.snapSource = data.source || '';
     return true;
@@ -6400,14 +6405,15 @@
 
   function srcSnapCacheSave() {
     try {
-      localStorage.setItem(SRC_SNAP_LS, JSON.stringify({ at: SRC.snapAt, source: SRC.snapSource, items: SRC.list }));
+      localStorage.setItem(SRC_SNAP_LS, JSON.stringify({ at: SRC.snapAt, source: SRC.snapSource, empty: SRC.snapEmpty, items: SRC.list }));
     } catch (e) { /* ignore */ }
   }
   function srcSnapCacheLoad() {
     var o = null;
     try { o = JSON.parse(localStorage.getItem(SRC_SNAP_LS) || 'null'); } catch (e) { o = null; }
-    if (o && Array.isArray(o.items) && o.items.length) {
+    if (o && Array.isArray(o.items) && (o.items.length || o.empty)) {
       SRC.list = srcNormItems(o.items);
+      SRC.snapEmpty = !SRC.list.length;
       SRC.snapAt = o.at || '';
       SRC.snapSource = o.source || '';
     }
