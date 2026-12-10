@@ -5895,6 +5895,9 @@
   /* v60 — 마스터 시트를 옮겨 담는 스냅샷 행(같은 office_tasks). 본부·서브에이전트가 갱신합니다. */
   var SRC_SNAP_MARK = '__SOURCING_SNAPSHOT__';
   var SRC_SNAP_ROW_ID = '5a0c1e58-0000-4000-8000-000000000060';
+  /* v61 — 승인 상품만 모으는 구글 시트(본부가 tools/sync_office_sourcing.py 로 채웁니다). */
+  var SRC_APPROVE_SHEET_ID = '1YGvt6-55tSSPYZSh0bn87t7FGs05XUnl6UpXCimeP-M';
+  var SRC_APPROVE_SHEET_URL = 'https://docs.google.com/spreadsheets/d/' + SRC_APPROVE_SHEET_ID + '/edit';
   var SRC_LS = 'jju-office-sourcing-v1';
   var SRC_ROW_LS = 'jju-office-sourcing-row-v1';
   var SRC_CALC_LS = 'jju-office-sourcing-calc-v1';
@@ -6050,7 +6053,8 @@
       else if (dec === 'pass') pass += 1;
       else w += 1;
     });
-    return { wait: w, ok: ok, hold: hold, pass: pass, total: srcItems().length };
+    /* v61 — 패스한 품목은 목록에서 사라지므로 '전체'에도 세지 않습니다. */
+    return { wait: w, ok: ok, hold: hold, pass: pass, total: w + ok + hold };
   }
 
   function srcCardHtml(it) {
@@ -6133,8 +6137,12 @@
   }
 
   function srcFilterMatch(it) {
-    if (SRC.filter === 'all') return true;
     var dec = srcSt(it.id).dec || '';
+    /* v61 — ❌ 패스를 누르면 기본 목록에서는 바로 사라집니다(되돌리기는 4초 안에).
+       지난 패스 기록을 보고 싶을 때만 '패스' 필터로 모아 봅니다. */
+    if (SRC.filter === 'pass') return dec === 'pass';
+    if (dec === 'pass') return false;
+    if (SRC.filter === 'all') return true;
     if (SRC.filter === 'wait') return !dec;
     return dec === SRC.filter;
   }
@@ -6255,10 +6263,53 @@
 
   function srcDecide(id, val) {
     var cur = srcSt(id);
-    var next = cur.dec === val ? '' : val;
+    var prev = cur.dec || '';
+    var next = prev === val ? '' : val;
     srcTouch(id, { dec: next });
     srcRender();
-    toast(next ? SRC_DEC_TOAST[next] : '결정을 지웠어요 · 미결정으로 돌아갔습니다');
+    if (next === 'pass') {
+      /* v61 — 목록에서 사라지므로 실수 대비 되돌리기를 4초 띄웁니다. */
+      srcUndoShow(id, prev);
+    } else {
+      srcUndoHide();
+      toast(next ? SRC_DEC_TOAST[next] : '결정을 지웠어요 · 미결정으로 돌아갔습니다');
+    }
+  }
+
+  /* ---------------- 되돌리기 바 (v61) ---------------- */
+  var SRC_UNDO = { id: '', prev: '', timer: 0 };
+
+  function srcUndoShow(id, prev) {
+    var bar = srcById('srcUndo');
+    if (!bar) { toast(SRC_DEC_TOAST.pass); return; }
+    SRC_UNDO.id = String(id);
+    SRC_UNDO.prev = prev || '';
+    var txt = srcById('srcUndoText');
+    if (txt) txt.textContent = '❌ 패스로 보냈어요 · 목록에서 숨겼습니다';
+    bar.hidden = false;
+    if (SRC_UNDO.timer) clearTimeout(SRC_UNDO.timer);
+    SRC_UNDO.timer = setTimeout(function () {
+      SRC_UNDO.timer = 0;
+      bar.hidden = true;
+      toast('패스로 정리했어요 · 승인 시트에는 들어가지 않습니다');
+    }, 4200);
+  }
+
+  function srcUndoHide() {
+    var bar = srcById('srcUndo');
+    if (bar) bar.hidden = true;
+    if (SRC_UNDO.timer) { clearTimeout(SRC_UNDO.timer); SRC_UNDO.timer = 0; }
+    SRC_UNDO.id = '';
+  }
+
+  function srcUndoRun() {
+    var id = SRC_UNDO.id;
+    if (!id) return;
+    var prev = SRC_UNDO.prev;
+    srcUndoHide();
+    srcTouch(id, { dec: prev || '' });
+    srcRender();
+    toast(prev ? '되돌렸어요' : '패스를 취소했어요 · 다시 검토 목록에 넣었습니다');
   }
 
   function srcMemo(id, val) {
@@ -6617,6 +6668,9 @@
     document.querySelectorAll('.src-tab').forEach(function (b) {
       b.addEventListener('click', function () { srcSetView(b.getAttribute('data-src-view')); });
     });
+
+    var undoBtn = srcById('srcUndoBtn');
+    if (undoBtn) undoBtn.addEventListener('click', srcUndoRun);
 
     var filters = srcById('srcFilters');
     if (filters) {
