@@ -5924,8 +5924,12 @@
     {"id": "1083970006422", "row": 17, "date": "2026-12-10", "owner": "jju3", "who": "로이 대리", "cat": "홈인테리어·현관 수납", "title": "달리바 상판 일체형 대나무 3단 신발 정리대 (폭 50~90cm)", "cny": "¥29.90 (MOQ 3)", "cost": "8,970원 (배대지·포장 포함)", "price": "25,900원 (진입) → 27,900원 (정상)", "margin": "38.0% → 41.6% · 보수 32.9%", "check": "MOQ 3개 · 폭 50~90cm 규격별 단가 旺旺 확정 · 30일 내 발송 · 상판 하중 실측", "url": "https://detail.1688.com/offer/1083970006422.html", "img": "img/sourcing/1083970006422.jpg"}
   ];
 
-  var SRC_DEC_LABEL = { approved: '✅ 승인됨', hold: '⏸️ 보류', pass: '❌ 패스' };
-  var SRC_DEC_TOAST = { approved: '✅ 승인으로 기록했어요', hold: '⏸️ 보류로 기록했어요', pass: '❌ 패스로 기록했어요' };
+  var SRC_DEC_LABEL = { approved: '✅ 승인됨 · 시트 등록 대기', hold: '⏸️ 보류', pass: '❌ 패스' };
+  var SRC_DEC_TOAST = {
+    approved: '✅ 승인 기록 · 승인 시트 등록이 확인되면 목록에서 빠집니다',
+    hold: '⏸️ 보류로 기록했어요',
+    pass: '❌ 패스로 기록했어요'
+  };
   var SRC_FILTERS = ['all', 'wait', 'approved', 'hold', 'pass'];
 
   var SRC = {
@@ -7011,7 +7015,7 @@
   /* VAPID 공개키는 공개 정보입니다(비밀키는 Supabase Edge Function 시크릿에만 저장). */
   var VAPID_PUBLIC_KEY = 'BLsYdjB1PvxgqFW1LsvjOKqEfQ6qry4P77QkHh04m2z7yXbYx5pAx4OtnRy4_XlqHofAiABdweCvsc_qRUrq0pA';
   var PUSH = { busy: false, sub: null, synced: false, lastError: '', opened: false };
-  var APP_VERSION = 'v59';
+  var APP_VERSION = 'v66';
 
   function pushSupported() {
     return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
