@@ -6154,9 +6154,11 @@
       var all = srcItems();
       var list = all.filter(srcFilterMatch);
       if (!list.length) {
-        box.innerHTML = '<p class="src-empty">' + (SRC.filter === 'all'
-          ? '소싱 목록을 받는 중입니다 · 잠시 뒤 다시 열어 주세요.'
-          : '이 상태의 품목이 없습니다.') + '</p>';
+        var emptyMsg;
+        if (SRC.filter !== 'all') emptyMsg = '이 상태의 품목이 없습니다.';
+        else if (all.length) emptyMsg = '지금은 검토할 품목이 없습니다 · 새 소싱이 올라오면 여기에 뜹니다.';
+        else emptyMsg = '소싱 목록을 받는 중입니다 · 잠시 뒤 다시 열어 주세요.';
+        box.innerHTML = '<p class="src-empty">' + emptyMsg + '</p>';
       } else {
         var html = [];
         var cur = '';
