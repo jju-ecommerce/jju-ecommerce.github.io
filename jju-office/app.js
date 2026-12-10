@@ -6790,6 +6790,9 @@
       return;
     }
     SB.connected = true;
+    /* v60 — 소싱탭 안내 줄이 '이 기기에 저장 중'에 머물지 않게 연결 상태를 바로 반영합니다. */
+    var srcNote = document.getElementById('srcSyncNote');
+    if (srcNote) srcNote.textContent = srcSyncText();
     /* 해시로 들어온 경우에는 바로 online 으로 보여 주고, 아래 동기화로 확인합니다. */
     if (auto) {
       setServerState('ok', '연결됨 · Supabase 동기화 중');
