@@ -6187,6 +6187,8 @@
     /* 대시보드 첫 카드의 '소싱 검토 대기' 숫자도 같이 맞춥니다. */
     var dash = srcById('dashSrcWait');
     if (dash) dash.textContent = c.wait;
+    var dash2 = srcById('dashSrcWait2');
+    if (dash2) dash2.textContent = c.wait;
   }
 
   function srcSetFilter(v) {
