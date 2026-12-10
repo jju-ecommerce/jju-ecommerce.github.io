@@ -6354,7 +6354,12 @@
   function srcSnapPull() {
     if (!SB.connected) return Promise.resolve(false);
     var now = Date.now();
-    if (SRC.snapFetchAt && now - SRC.snapFetchAt < 45000) return Promise.resolve(false);
+    if (SRC.snapFetchAt && now - SRC.snapFetchAt < 45000) {
+      /* 방금 받았으면 조회는 건너뛰고, 연결 상태가 바뀌었을 수 있으니 안내 줄만 맞춥니다. */
+      var note = srcById('srcSyncNote');
+      if (note) note.textContent = srcSyncText();
+      return Promise.resolve(false);
+    }
     SRC.snapFetchAt = now;
     var path = '/rest/v1/office_tasks?select=id,title,updated_at&title=like.' +
       encodeURIComponent(SRC_SNAP_MARK + '*') + '&order=updated_at.desc&limit=1';
