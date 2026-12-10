@@ -1,5 +1,5 @@
 /* 쭈대표 AI 오피스 · service worker */
-var CACHE = 'jju-office-v56';
+var CACHE = 'jju-office-v57';
 var ASSETS = [
   './',
   './index.html',

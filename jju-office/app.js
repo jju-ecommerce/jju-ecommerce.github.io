@@ -6081,7 +6081,10 @@
     }
 
     h.push('<dl class="src-grid">');
-    h.push('<div><dt>1688 단가</dt><dd>' + srcEsc(it.cny) + '</dd></div>');
+    var cnyHit = /¥\s?([\d.]+)/.exec(String(it.cny || ''));
+    var cnyWon = cnyHit ? Math.round((parseFloat(cnyHit[1]) || 0) * 300) : 0;
+    h.push('<div><dt>1688 단가</dt><dd>' + srcEsc(it.cny) +
+      (cnyWon ? '<small>1위안 300원 ≈ ' + srcWon(cnyWon) + '</small>' : '') + '</dd></div>');
     h.push('<div><dt>도착원가</dt><dd>' + srcEsc(it.cost) + '</dd></div>');
     h.push('<div><dt>기획 판매가</dt><dd>' + srcEsc(it.price) + '</dd></div>');
     h.push('<div><dt>순마진</dt><dd>' + srcEsc(it.margin) + '</dd></div>');
