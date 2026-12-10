@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<script>
+window.__errs=[];
+window.addEventListener('error',function(e){
+  var m=(e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+e.lineno;
+  window.__errs.push(m);
+  var box=document.getElementById('__dbg');
+  if(!box){box=document.createElement('pre');box.id='__dbg';box.style.cssText='position:fixed;left:0;top:0;z-index:9999;background:#000;color:#0f0;font-size:12px;max-width:100%;white-space:pre-wrap;padding:6px';document.body.appendChild(box);}
+  box.textContent='JS ERROR\n'+window.__errs.join('\n');
+});
+window.addEventListener('unhandledrejection',function(e){
+  window.__errs.push('rejection: '+(e.reason && (e.reason.message||e.reason)));
+});
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>쭈대표 AI 오피스</title>
+<meta name="description" content="쭈대표님 전용 AI 비서 4인방 관제 오피스 — 오피스 맵·회의실·대시보드·소싱·스레드·유튜브·블로그·할 일">
+<meta name="theme-color" content="#F6EDE0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="쭈대표 오피스">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css?v=53">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- 🔄 새 버전 알림 배너 — 새 sw.js 가 배포되면 앱을 닫지 않아도 뜹니다(v40) -->
+  <div class="update-banner" id="updateBanner" role="status" aria-live="polite" hidden>
+    <span class="update-ico" aria-hidden="true">🔄</span>
+    <span class="update-txt">새 버전 있어요</span>
+    <button class="update-apply" id="updateApply" type="button">지금 적용</button>
+    <button class="update-later" id="updateLater" type="button" aria-label="나중에 적용" title="나중에 적용">✕</button>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="icons/logo-badge.png" alt="쭈대표 AI 오피스 로고" width="46" height="46">
+      <div class="brand-text">
+        <h1>쭈대표 AI 오피스</h1>
+        <p class="brand-sub"><span class="live-dot" id="liveDot"></span><span id="brandSub">쭈대표님 전용</span></p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="push-btn" id="pushBtn" onclick="return window.JJU_BELL ? window.JJU_BELL() : false" aria-pressed="false" aria-label="웹 푸시 알림 켜기·끄기" title="새 글이 오면 폰으로 알림">
+        <span class="push-ico" id="pushIcon">🔔</span>
+        <span class="push-label" id="pushLabel">알림</span>
+      </button>
+      <button class="server-pill" id="serverBtn" aria-haspopup="dialog" aria-controls="serverModal" aria-label="AI 서버 연결 설정 열기">
+        <svg class="gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7h.08A1.7 1.7 0 0 0 10.1 3.14V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></svg>
+        <span class="server-label">AI</span>
+        <span class="server-state" id="serverPillState">서버</span>
+      </button>
+      <button class="theme-btn" id="themeBtn" aria-label="라이트·다크 테마 전환">
+        <span id="themeIcon">☀️</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="side-col">
+  <nav class="menu-grid" aria-label="주요 메뉴">
+    <button class="menu-item" data-view="map"><span class="menu-ico">🗺️</span><span class="menu-label">오피스 맵</span></button>
+    <button class="menu-item active" data-view="office"><span class="menu-ico">🏛️</span><span class="menu-label">회의실</span></button>
+    <button class="menu-item" data-view="dashboard"><span class="menu-ico">📊</span><span class="menu-label">대시보드</span></button>
+    <button class="menu-item" data-view="sourcing"><span class="menu-ico">🛒</span><span class="menu-label">소싱</span></button>
+    <button class="menu-item" data-view="threads"><span class="menu-ico">🧵</span><span class="menu-label">스레드</span></button>
+    <button class="menu-item" data-view="youtube"><span class="menu-ico">🎬</span><span class="menu-label">유튜브</span></button>
+    <button class="menu-item" data-view="blog"><span class="menu-ico">✍️</span><span class="menu-label">블로그</span></button>
+    <button class="menu-item" data-view="tasks"><span class="menu-ico">📋</span><span class="menu-label">할 일</span></button>
+    <button class="menu-item menu-extra" data-view="deliverables"><span class="menu-ico">📂</span><span class="menu-label">작업물(자료실)</span><span class="menu-wide-badge" id="dlMenuBadge">0</span></button>
+    <button class="menu-item menu-extra menu-extra-approval" data-view="approval"><span class="menu-ico">✅</span><span class="menu-label">결재함</span><span class="menu-wide-badge" id="apvMenuBadge">0</span></button>
+  </nav>
+
+  <!-- PC(1024px 이상)에서만 보이는 오피스 현황 패널 — 폰에서는 display:none -->
+  <aside class="pc-side" id="pcSide" aria-label="오피스 현황">
+    <div class="pc-side-card">
+      <p class="pc-side-head"><span class="live-dot"></span>오피스 현황<b id="pcCrewNote">4인방</b></p>
+      <ul class="pc-crew" id="pcCrew"></ul>
+      <button class="pc-more" type="button" data-view="map">오피스 맵 열기 →</button>
+    </div>
+    <div class="pc-side-card">
+      <p class="pc-side-head">오늘 할 일<b id="pcTaskNote">0건</b></p>
+      <ul class="pc-tasks" id="pcTasks"></ul>
+      <button class="pc-more" type="button" data-view="tasks">할 일 전체 보기 →</button>
+    </div>
+    <div class="pc-side-card">
+      <p class="pc-side-head">✅ 결재함<b id="pcApvNote">0건</b></p>
+      <ul class="pc-apv" id="pcApv"></ul>
+      <button class="pc-more" type="button" data-view="approval">결재함 열기 →</button>
+    </div>
+  </aside>
+  </div>
+
+  <main id="main">
+
+    <!-- ============ 🗺️ 오피스 맵 (v50 · 실사풍 제이엔티인터내셔날 타워 단면) ============ -->
+    <section class="view" id="view-map" aria-label="오피스 맵">
+      <div class="map-summary">
+        <span class="map-summary-org">🏢 제이엔티인터내셔날 타워</span>
+        <span class="map-summary-live"><span class="live-dot" id="mapLiveDot"></span>대표님 + 4인방 ON</span>
+        <span class="chip chip-soft map-sync" id="mapSyncChip">로컬 모드</span>
+        <span class="map-summary-hint">층을 누르면 바로 입장</span>
+      </div>
+
+      <div class="card map-card">
+        <div class="map-stage" id="mapStage">
+          <!-- 실사풍 건물 단면(5개 층 · 1900×1188) — 층 바닥(밝은 슬래브) y 를 픽셀로 실측했습니다.
+               PH 41.16 / 4F 55.05 / 3F 68.77 / 2F 81.06 / 1F 93.77 (%)
+               건물 가로 18.6~81.3% · 그 왼쪽 유리 승강기 코어 x 24% -->
+          <img class="bld-img" src="assets/office-tower-night.jpg" width="1900" height="1188" decoding="async"
+               alt="제이엔티인터내셔날 타워 야경 단면 — 최상층 대표실, 4층 지휘실, 3층 실무층, 2층 대회의실, 1층 로비·라운지">
+          <!-- 사진 좌표계(% )를 그대로 쓰는 겹침 레이어 — 폰에서는 사진 좌우를 잘라
+               건물을 크게 보여 주기 위해 이 레이어만 넓혀 놓습니다(styles.css). -->
+          <div class="map-layer" id="mapLayer">
+            <span class="bld-sign" aria-hidden="true"><b>JNT</b><i>INTERNATIONAL</i></span>
+
+            <!-- 층별 입장 핫스팟 -->
+            <button type="button" class="map-zone zone-ph" data-map-view="approval" aria-label="최상층 대표실 — 결재함 열기">
+              <span class="zone-tag"><b>PH</b><span><i class="fl-ico">👑</i>대표실<small>총괄 의사결정</small></span></span>
+              <span class="zone-live" data-floor-live="boss">대표님</span>
+            </button>
+            <button type="button" class="map-zone zone-command" data-map-room="command" aria-label="4층 지휘실 탭으로 입장">
+              <span class="zone-tag"><b>4F</b><span><i class="fl-ico">👑</i>지휘실</span></span>
+              <span class="zone-live" data-floor-live="command">0명 근무</span>
+            </button>
+            <button type="button" class="map-zone zone-desk" data-map-view="assistants" aria-label="3층 실무층 — 비서 4인방 열기">
+              <span class="zone-tag"><b>3F</b><span><i class="fl-ico">🛠️</i>실무층</span></span>
+              <span class="zone-live" data-floor-live="desk">0명 근무</span>
+            </button>
+            <button type="button" class="map-zone zone-grand" data-map-room="grand" aria-label="2층 대회의실 탭으로 입장">
+              <span class="zone-tag"><b>2F</b><span><i class="fl-ico">🏛️</i>대회의실</span></span>
+              <span class="zone-live" data-floor-live="grand">0명 근무</span>
+            </button>
+            <button type="button" class="map-zone zone-lounge" data-map-room="lounge" aria-label="1층 로비·라운지 탭으로 입장">
+              <span class="zone-tag"><b>1F</b><span><i class="fl-ico">☕</i>로비·라운지</span></span>
+              <span class="zone-live" data-floor-live="lounge">0명 근무</span>
+            </button>
+
+            <div class="map-figs" id="mapFigs"></div>
+            <div class="map-bubbles" id="mapBubbles"></div>
+          </div>
+          <p class="map-legend">💡 층을 누르면 입장 · 말풍선을 누르면 그 보고에 바로 답글 · 캐릭터를 누르면 최근 보고</p>
+        </div>
+      </div>
+
+      <div class="card map-bar">
+        <span class="map-bar-label">현재 위치</span>
+        <div class="map-status" id="mapStatus"></div>
+      </div>
+    </section>
+
+    <!-- ============ 회의실 ============ -->
+    <section class="view active" id="view-office" aria-label="회의실">
+      <div class="card meeting-card">
+        <div class="room-tabs" role="tablist" aria-label="회의실 선택">
+          <button class="room-tab active" data-room="grand" role="tab" aria-selected="true">🏛️ 대회의실</button>
+          <button class="room-tab" data-room="command" role="tab" aria-selected="false">👑 지휘실</button>
+          <button class="room-tab" data-room="lounge" role="tab" aria-selected="false">☕ 라운지</button>
+        </div>
+        <div class="room-meta" id="roomMeta">🏛️ 주드 총괄이사 · 하루 팀장 · 다온 과장 · 로이 대리 · 4명</div>
+        <div class="chat-log" id="chatLog" aria-live="polite"></div>
+        <div class="composer-wrap">
+          <div class="reply-bar" id="replyBar" hidden>
+            <span class="reply-bar-ico" aria-hidden="true">↪</span>
+            <div class="reply-bar-txt">
+              <b id="replyWho"></b>
+              <span id="replySnip"></span>
+            </div>
+            <button type="button" class="reply-bar-x" id="replyCancel" aria-label="답글 취소" title="답글 취소">✕</button>
+          </div>
+          <div class="photo-strip" id="photoStrip" hidden>
+            <div class="photo-strip-head">
+              <span class="photo-title">보낼 사진 <b id="photoCount"></b></span>
+              <span class="photo-meta" id="photoMeta"></span>
+            </div>
+            <div class="photo-thumbs" id="photoThumbs"></div>
+            <span class="photo-note" id="photoNote" hidden></span>
+          </div>
+          <div class="composer">
+            <button class="plus-btn" id="plusBtn" aria-label="멘션 빠른 입력" aria-expanded="false">+</button>
+            <button class="pic-btn" id="photoBtn" type="button" aria-label="사진 첨부(갤러리)" title="사진 첨부">🖼️</button>
+            <button class="pic-btn" id="cameraBtn" type="button" aria-label="카메라로 촬영" title="카메라로 촬영">📷</button>
+            <input id="chatInput" type="text" autocomplete="off" placeholder="지시를 한 줄로 (@all = 전원)" aria-label="회의실 지시 입력" title="사진은 Ctrl+V 로도 붙일 수 있어요">
+            <button class="send-btn" id="sendBtn">보내기</button>
+            <div class="mention-menu" id="mentionMenu" hidden>
+            <button data-mention="@all">@all <small>전원</small></button>
+            <button data-mention="@주드">@주드 <small>총괄이사 · 본폰</small></button>
+            <button data-mention="@하루">@하루 <small>팀장 · 1번 폰</small></button>
+            <button data-mention="@다온">@다온 <small>과장 · 2번 폰</small></button>
+            <button data-mention="@로이">@로이 <small>대리 · 3번 폰</small></button>
+            </div>
+            <input class="photo-input" id="photoInput" type="file" accept="image/*" multiple hidden>
+            <input class="photo-input" id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 대시보드 ============ -->
+    <section class="view" id="view-dashboard" aria-label="대시보드">
+      <div class="card hero">
+        <p class="eyebrow" id="todayLabel">오늘</p>
+        <h2>대표님, 오늘 이렇게<br>돌아가고 있습니다</h2>
+        <div class="hero-stats">
+          <div class="stat"><b>6</b><span>스레드 예약</span></div>
+          <div class="stat"><b id="dashSrcWait">6</b><span>소싱 검토 대기</span></div>
+          <div class="stat"><b>10</b><span>유튜브 대본</span></div>
+        </div>
+        <p class="hero-note">데이터 기준 2026-11-26</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>오늘의 운영</h3><span class="chip chip-gold">진행 중</span></div>
+        <ul class="status-list">
+          <li>
+            <span class="ico">🧵</span>
+            <div class="status-body"><b>스레드 3채널 6편 예약 완료</b><p>2번 11:10 · 21:30 / 3번 11:50 · 18:40 / 1번 12:31 · 19:21</p></div>
+            <span class="chip chip-ok">예약</span>
+          </li>
+          <li>
+            <span class="ico">🛒</span>
+            <div class="status-body"><b>소싱 <span id="dashSrcWait2">16</span>종 검토 대기</b><p>마스터 시트 2~17행(12/07~12/10) — 소싱탭에서 결정하면 4기기에 함께 저장됩니다</p></div>
+            <span class="chip chip-warn">대기</span>
+          </li>
+          <li>
+            <span class="ico">🎬</span>
+            <div class="status-body"><b>[10회] 대본 시트 등록 완료</b><p>4050 AI, 이렇게 시작하세요 · 유튜브_대본 12행</p></div>
+            <span class="chip chip-ok">등록</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>대표님 결정 대기</h3><span class="chip chip-warn" id="askChip">0건</span></div>
+        <ol class="ask-list" id="askList"></ol>
+        <p class="ask-note" id="askNote">결재함에서 [승인]·[보류]·[반려] 한 번이면 끝납니다.</p>
+        <button class="link-btn" type="button" data-view="approval">✅ 결재함 열기 →</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>비서 4인방</h3><button class="link-btn" data-view="assistants">전체 보기</button></div>
+        <div class="crew-row" id="crewRow"></div>
+      </div>
+    </section>
+
+    <!-- ============ 소싱 (v58 — 소싱 체크 · 1688 마진 계산기) ============ -->
+    <section class="view" id="view-sourcing" aria-label="소싱">
+      <div class="src-shell">
+
+        <!-- 하위 뷰 전환 -->
+        <div class="card src-switch">
+          <div class="src-tabs" role="tablist" aria-label="소싱 화면 전환">
+            <button class="src-tab active" type="button" role="tab" aria-selected="true" data-src-view="check">
+              <span class="src-tab-ico">📦</span><span class="src-tab-txt">소싱 체크</span>
+              <span class="src-tab-n" id="srcTabWait">0</span>
+            </button>
+            <button class="src-tab" type="button" role="tab" aria-selected="false" data-src-view="calc">
+              <span class="src-tab-ico">🧮</span><span class="src-tab-txt">1688 마진 계산기</span>
+            </button>
+          </div>
+          <p class="src-sync" id="srcSyncNote">이 기기에 저장 중 · AI 서버를 연결하면 4기기와 함께 봅니다</p>
+          <div class="src-toplinks">
+            <a class="src-approve-link" href="https://docs.google.com/spreadsheets/d/1YGvt6-55tSSPYZSh0bn87t7FGs05XUnl6UpXCimeP-M/edit" target="_blank" rel="noopener">
+              📊 승인 상품 엑셀(구글 시트) 열기
+            </a>
+          </div>
+        </div>
+
+        <!-- ① 소싱 체크 -->
+        <div class="src-check" id="srcCheck">
+          <div class="card src-summary">
+            <div class="src-stat"><b id="srcCntWait">0</b><span>미결정</span></div>
+            <div class="src-stat ok"><b id="srcCntOk">0</b><span>승인</span></div>
+            <div class="src-stat hold"><b id="srcCntHold">0</b><span>보류·패스</span></div>
+            <p class="src-sum-note">마스터 소싱 시트(2행~)를 5분마다 자동으로 읽어 그립니다. ❌ 패스를 누르면 이 목록에서 바로 사라지고(4초 안에 되돌리기 가능) 마스터 시트에서도 정리되며, ✅ 승인은 위의 <strong>승인 상품 엑셀</strong>에 쌓입니다. 결정은 1688 오퍼 ID 로 남습니다.</p>
+          </div>
+
+          <div class="src-filters" id="srcFilters" role="group" aria-label="소싱 상태 필터">
+            <button type="button" class="src-filter active" data-src-filter="all" aria-pressed="true">전체 <span id="srcFAll">0</span></button>
+            <button type="button" class="src-filter" data-src-filter="wait" aria-pressed="false">검토 대기 <span id="srcFWait">0</span></button>
+            <button type="button" class="src-filter" data-src-filter="approved" aria-pressed="false">✅ 승인 <span id="srcFOk">0</span></button>
+            <button type="button" class="src-filter" data-src-filter="hold" aria-pressed="false">⏸️ 보류 <span id="srcFHold">0</span></button>
+            <button type="button" class="src-filter" data-src-filter="pass" aria-pressed="false">❌ 패스 <span id="srcFPass">0</span></button>
+          </div>
+
+          <div class="src-cards" id="srcCards"></div>
+
+
+          <div class="card">
+            <div class="card-head"><h3>소싱 원칙</h3></div>
+            <div class="tag-row">
+              <span class="tag">인증 제품 제외</span>
+              <span class="tag">시즌 상품 3개월 선행</span>
+              <span class="tag">사계절 상품 상시</span>
+              <span class="tag">중복 방지 3단 락</span>
+            </div>
+            <p class="muted-note">목록은 마스터 시트를 옮긴 <strong>office_tasks</strong> 의 <code>__SOURCING_SNAPSHOT__</code> 행에서 <strong>5분마다</strong> 자동으로 새로 읽습니다(시트에 품목이 추가되면 배포 없이 그대로 올라옵니다). 승인·보류·메모·내 사진은 이 기기에 먼저 저장되고, AI 서버가 연결되면 <code>__SOURCING_STATE__</code> 행으로 4기기와 이어집니다. 두 행 모두 할 일·결재함 건수에는 잡히지 않습니다.</p>
+          </div>
+        </div>
+
+        <!-- ② 1688 마진 계산기 -->
+        <div class="src-calc" id="srcCalc" hidden>
+          <div class="card src-calc-form">
+            <div class="card-head"><h3>1688 마진 계산기</h3><span class="chip chip-soft">1위안 = 300원</span></div>
+            <div class="src-fields">
+              <div class="src-field">
+                <label for="cnyInput">1688 단가 (CN¥)</label>
+                <input id="cnyInput" type="number" inputmode="decimal" step="0.01" min="0" value="8.49">
+              </div>
+              <div class="src-field">
+                <label for="rateInput">환율 (원/위안)</label>
+                <input id="rateInput" type="number" inputmode="numeric" step="10" min="0" value="300">
+              </div>
+              <div class="src-field">
+                <label for="priceInput">기획 판매가 (원)</label>
+                <input id="priceInput" type="number" inputmode="numeric" step="100" min="0" value="13900">
+              </div>
+              <div class="src-field">
+                <label for="shipSelect">로켓그로스 규격</label>
+                <select id="shipSelect">
+                  <option value="1950">극소형 · 1,950원</option>
+                  <option value="2500" selected>소형 · 2,500원</option>
+                  <option value="3500">중형 · 3,500원</option>
+                  <option value="5500">대형 · 5,500원</option>
+                </select>
+              </div>
+              <div class="src-field">
+                <label for="forwardInput">배대지 (원)</label>
+                <input id="forwardInput" type="number" inputmode="numeric" step="100" min="0" value="2500">
+              </div>
+              <div class="src-field">
+                <label for="feeInput">카테고리 수수료 (%)</label>
+                <input id="feeInput" type="number" inputmode="decimal" step="0.01" min="0" max="99" value="11.88">
+              </div>
+              <div class="src-field">
+                <label for="etcInput">기타비용 (원)</label>
+                <input id="etcInput" type="number" inputmode="numeric" step="100" min="0" value="0">
+              </div>
+            </div>
+            <div class="src-calc-actions">
+              <button type="button" class="src-calc-reset" id="srcCalcReset">기본값으로</button>
+              <span class="muted-note">부가세 10% 는 판매가에 포함된 것으로 보고 뺍니다.</span>
+            </div>
+          </div>
+
+          <div class="card src-calc-out">
+            <div class="src-hero">
+              <p class="src-hero-label">부가세 포함 보수 순이익</p>
+              <div class="src-hero-num" id="calcProfit">0원</div>
+              <div class="src-hero-sub">
+                <span>보수 순마진율 <b id="calcMargin">0%</b></span>
+                <span>일반 순마진율 <b id="calcMarginPlain">0%</b></span>
+              </div>
+            </div>
+            <dl class="src-bd">
+              <div><dt>1688 도착원가</dt><dd id="calcCost">0원</dd></div>
+              <div><dt>판매가 포함 부가세</dt><dd id="calcVat">0원</dd></div>
+              <div><dt>쿠팡 수수료</dt><dd id="calcFee">0원</dd></div>
+              <div><dt>로켓그로스 물류비</dt><dd id="calcShip">0원</dd></div>
+              <div><dt>배대지</dt><dd id="calcForward">0원</dd></div>
+              <div><dt>기타비용</dt><dd id="calcEtc">0원</dd></div>
+              <div class="sum"><dt>일반 순이익 <small>부가세·배대지 제외</small></dt><dd id="calcProfitPlain">0원</dd></div>
+              <div class="sum"><dt>손익분기 판매가 <small>보수 기준</small></dt><dd id="calcBep">0원</dd></div>
+            </dl>
+            <p class="src-calc-note" id="calcNote"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- v61 — ❌ 패스 되돌리기 (4초) -->
+      <div class="src-undo" id="srcUndo" hidden>
+        <span id="srcUndoText">❌ 패스로 보냈어요 · 목록에서 숨겼습니다</span>
+        <button type="button" id="srcUndoBtn">되돌리기</button>
+      </div>
+
+      <!-- 1688 상품 사진 전체화면 -->
+      <div class="src-modal" id="srcModal" role="dialog" aria-modal="true" aria-label="상품 사진 크게 보기" hidden>
+        <button class="src-modal-close" id="srcModalClose" type="button" aria-label="닫기">✕</button>
+        <img id="srcModalImg" src="" alt="">
+        <p class="src-modal-cap" id="srcModalCap"></p>
+      </div>
+    </section>
+
+    <!-- ============ 스레드 ============ -->
+    <section class="view" id="view-threads" aria-label="스레드">
+      <div class="card">
+        <div class="card-head"><h3>오늘 6편</h3><span class="chip chip-gold">전 채널 예약 완료</span></div>
+        <p class="muted-note">3채널 2편씩. 발행되면 링크 확인 후 시트에 발행완료로 갱신합니다. 예약 시각이 지나도 실제 게시 시각을 다시 확인합니다.</p>
+      </div>
+
+      <article class="card ch">
+        <header>
+          <span class="ch-no no1">1번</span>
+          <div class="ch-id"><h3>@jju20231004</h3><p>하루 팀장 · 1번 폰</p></div>
+          <a class="ch-link" href="https://www.threads.com/@jju20231004" target="_blank" rel="noopener">열기</a>
+        </header>
+        <div class="ch-slots">
+          <span class="slot"><b>12:31</b><i class="chip chip-ok">예약</i></span>
+          <span class="slot"><b>19:21</b><i class="chip chip-ok">예약</i></span>
+        </div>
+        <p class="ch-meta">팔로워 75명 <small>11/22 확인</small></p>
+      </article>
+
+      <article class="card ch">
+        <header>
+          <span class="ch-no no2">2번</span>
+          <div class="ch-id"><h3>@songdossanai</h3><p>다온 과장 · 2번 폰</p></div>
+          <a class="ch-link" href="https://www.threads.com/@songdossanai" target="_blank" rel="noopener">열기</a>
+        </header>
+        <div class="ch-slots">
+          <span class="slot"><b>11:10</b><i class="chip chip-ok">예약</i></span>
+          <span class="slot"><b>21:30</b><i class="chip chip-ok">예약</i></span>
+        </div>
+        <p class="ch-meta">팔로워 14명 · 30일 조회 3,596회 <small>11/24 확인</small></p>
+      </article>
+
+      <article class="card ch">
+        <header>
+          <span class="ch-no no3">3번</span>
+          <div class="ch-id"><h3>@daliva_jnt</h3><p>로이 대리 · 3번 폰</p></div>
+          <a class="ch-link" href="https://www.threads.com/@daliva_jnt" target="_blank" rel="noopener">열기</a>
+        </header>
+        <div class="ch-slots">
+          <span class="slot"><b>11:50</b><i class="chip chip-ok">예약</i></span>
+          <span class="slot"><b>18:40</b><i class="chip chip-ok">예약</i></span>
+        </div>
+        <p class="ch-meta">업리카 세션 만료 시 직접 발행으로 대체 <small>로이 대리 운영 원칙</small></p>
+      </article>
+
+      <div class="card">
+        <div class="card-head"><h3>운영 수칙</h3></div>
+        <div class="tag-row">
+          <span class="tag">경력 강조 없이 공감글</span>
+          <span class="tag">사실 기반만</span>
+          <span class="tag">타인 글 댓글 하루 3~5건</span>
+          <span class="tag">예약 전후 30분 분리</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 유튜브 ============ -->
+    <section class="view" id="view-youtube" aria-label="유튜브">
+      <div class="card hero-yt">
+        <div class="yt-top">
+          <div>
+            <p class="eyebrow">유튜브 채널</p>
+            <h2>쭈대표의 이커머스</h2>
+            <p class="yt-handle" id="ytHandleLine">@JJU_E-Commerce · 채널 통계는 본부 스냅샷에서 불러옵니다</p>
+          </div>
+          <a class="ch-link" href="https://www.youtube.com/@JJU_E-Commerce" target="_blank" rel="noopener">채널</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><b>10</b><span>대본 등록</span></div>
+          <div class="stat"><b>1</b><span>촬영 완료</span></div>
+          <div class="stat"><b>1</b><span>인트로 완성</span></div>
+        </div>
+      </div>
+
+      <!-- v55 — 채널 분석 / v57 — YouTube Data API 실시간(키 없으면 __YT_SNAPSHOT__ 스냅샷) -->
+      <div class="card yt-analysis" id="ytAnalysis">
+        <div class="card-head">
+          <h3>📺 채널 분석</h3>
+          <span class="yt-head-right">
+            <span class="chip chip-soft" id="ytSourceChip">스냅샷 확인 중</span>
+            <button class="link-btn" type="button" id="ytRefresh">새로고침</button>
+          </span>
+        </div>
+
+        <!-- v57 — 멀티채널: 기본 @JJU_E-Commerce + 비교 채널 추가·전환 -->
+        <div class="yt-chbar" id="ytChannelBar">
+          <div class="yt-chips" id="ytChannelChips" aria-label="채널 선택"></div>
+          <form class="yt-chadd" id="ytChannelForm" autocomplete="off">
+            <input id="ytChannelInput" type="text" placeholder="비교 채널 핸들·주소·ID" autocomplete="off" spellcheck="false" aria-label="비교 채널 추가">
+            <button class="link-btn" type="submit" id="ytChannelAdd">＋ 추가</button>
+          </form>
+        </div>
+        <div class="yt-chcards" id="ytChannelCards"></div>
+
+        <!-- v57 — 영상 카드 클릭 시 이 자리에서 인라인 재생 -->
+        <div id="ytPlayerHost"></div>
+        <div class="yt-body" id="ytBody"></div>
+        <p class="yt-note" id="ytNote"></p>
+
+        <!-- v57 — API 키(이 기기에만 저장 · 화면에는 마스킹만) -->
+        <details class="yt-key" id="ytKeyCard">
+          <summary>🔑 YouTube API 키 <span class="yt-key-state" id="ytKeyState">저장 안 됨</span></summary>
+          <div class="yt-key-body">
+            <p class="yt-meta">키를 넣으면 채널 통계와 키워드 검색이 실시간으로 바뀝니다. 키는 <b>이 기기 브라우저에만</b> 저장되고 화면·서버·스냅샷에 원문이 남지 않습니다. 서버(Edge Function)에 키가 있으면 입력하지 않아도 됩니다.</p>
+            <div class="yt-key-row">
+              <input id="ytKeyInput" type="password" placeholder="AIza…" autocomplete="off" spellcheck="false" aria-label="YouTube Data API 키">
+              <button class="link-btn" type="button" id="ytKeySave">저장</button>
+              <button class="link-btn danger" type="button" id="ytKeyClear">삭제</button>
+            </div>
+            <p class="yt-meta" id="ytKeyNote"></p>
+          </div>
+        </details>
+      </div>
+
+      <!-- v57 — 키워드 영상 검색(API 키 또는 Edge Function 연결 시) -->
+      <div class="card yt-search" id="ytSearchCard">
+        <div class="card-head">
+          <h3>🔎 유튜브 검색</h3>
+          <span class="yt-head-right">
+            <span class="chip chip-soft" id="ytSearchChip">API 연결 시 활성</span>
+          </span>
+        </div>
+        <div class="yt-search-row">
+          <input id="ytSearchInput" type="search" placeholder="쿠팡 소싱, 1688, 생활꿀팁, 달리바 …" autocomplete="off" aria-label="유튜브 검색어">
+          <button class="link-btn" type="button" id="ytSearchBtn">검색</button>
+        </div>
+        <div class="yt-search-chips" id="ytSearchChips"></div>
+        <div class="yt-search-results" id="ytSearchResults"></div>
+      </div>
+
+      <!-- 기존 대본 목록(1~10회)과 다음 순서 — 제작 파이프라인 -->
+      <div class="yt-pipe">
+        <div class="card-head yt-pipe-head">
+          <h3>🎬 제작 파이프라인</h3>
+          <span class="chip chip-gold">대본 1~10회 · 촬영 1편</span>
+        </div>
+      <ol class="ep-list">
+        <li class="card ep"><span class="ep-no">1회</span><div class="ep-body"><b>4050 인생 독백</b><p>대본·큐시트 완료 · 촬영 대기</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">2회</span><div class="ep-body"><b>어사이드 활용법</b><p>대본 2안 비교 · 채택 대기</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">3회</span><div class="ep-body"><b>AI 상세페이지</b><p>대본 완료</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">4회</span><div class="ep-body"><b>마진·원가</b><p>대본 완료</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">5회</span><div class="ep-body"><b>소싱·리스크</b><p>대본 완료</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">6회</span><div class="ep-body"><b>4050 이커머스, 정말 늦은 걸까</b><p>11/22 촬영 완료 · QPrompt 수정본 반영</p></div><span class="chip chip-ok">촬영</span></li>
+        <li class="card ep"><span class="ep-no">7회</span><div class="ep-body"><b>재고 두 달</b><p>대본 완료</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">8회</span><div class="ep-body"><b>상품명 SEO</b><p>대본 완료</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">9회</span><div class="ep-body"><b>12월 쿠팡 정책</b><p>QPrompt 순수 멘트 완성</p></div><span class="chip chip-soft">대본</span></li>
+        <li class="card ep"><span class="ep-no">10회</span><div class="ep-body"><b>4050 AI, 이렇게 시작하세요</b><p>11/26 시트 12행 등록 완료</p></div><span class="chip chip-ok">등록</span></li>
+      </ol>
+
+      <div class="card">
+        <div class="card-head"><h3>다음 순서</h3></div>
+        <ul class="dot-list">
+          <li>[10회] QPrompt 순수 멘트 촬영 준비</li>
+          <li>6회 편집 → 쇼츠 3종 분할</li>
+          <li>골드 윙 인트로 영상 삽입</li>
+        </ul>
+      </div>
+      </div>
+    </section>
+
+    <!-- ============ ✍️ 블로그 ============ -->
+    <section class="view" id="view-blog" aria-label="블로그">
+      <!-- v56 — 블로그 RSS 카드: office_tasks 의 __BLOG_SNAPSHOT__ 스냅샷으로 채웁니다 -->
+      <div class="card blog-rss" id="blogRss">
+        <div class="card-head">
+          <h3>📡 블로그 RSS</h3>
+          <span class="yt-head-right">
+            <span class="chip chip-soft" id="blogSnapChip">스냅샷 확인 중</span>
+            <button class="link-btn" type="button" id="blogRefresh">새로고침</button>
+          </span>
+        </div>
+        <p class="blog-rss-line" id="blogSnapLine">네이버·티스토리·워드프레스 블로그의 RSS 주소를 본부가 모아 두면 이 자리에 최신 글과 마지막 발행일이 자동으로 표시됩니다.</p>
+        <div class="blog-snap" id="blogSnapBody"></div>
+        <p class="yt-note" id="blogSnapNote"></p>
+      </div>
+
+      <div class="card blog-hero">
+        <p class="eyebrow">네이버 블로그 SEO · 도매에빠지다</p>
+        <h2>도매에빠지다<br>사업자 셀러 유입</h2>
+        <p class="blog-hero-sub">fallindomae.co.kr · B2B 사업자 전용 도매몰</p>
+        <div class="hero-stats">
+          <div class="stat"><b>1</b><span>원고</span></div>
+          <div class="stat"><b>4</b><span>공략 키워드</span></div>
+          <div class="stat"><b id="dirStat">0/3</b><span>디렉토리</span></div>
+        </div>
+        <p class="blog-hero-note">회원공개 쇼핑몰이라 네이버가 상품 정보를 잘 읽지 못합니다. 셀러가 직접 검색하는 도매·사입·위탁 키워드로 공개 안내글을 올려 자사몰로 보내는 구조입니다.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>공략 키워드</h3><span class="chip chip-gold">핵심 4 · 확장 4</span></div>
+        <ul class="kw-list" id="kwList"></ul>
+        <p class="tiny-note">소비자용 '추천' 키워드보다 <b>도매·사입·위탁·납품</b> 조합이 사업자 전환이 높습니다. 11/25 정리 기준.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>도매몰 디렉토리</h3><span class="chip chip-soft" id="dirProgress">등록 0/3</span></div>
+        <div class="dir-rows" id="dirRows"></div>
+        <p class="tiny-note">나셀러는 무료입니다. 상태는 이 브라우저에만 저장되고, 같은 상태를 한 번 더 누르면 미신청으로 돌아갑니다.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>블로그 원고</h3><span class="chip chip-warn" id="postChip">초안</span></div>
+        <p class="post-title" id="postTitle"></p>
+        <p class="post-meta" id="postMeta"></p>
+        <div class="post-tags" id="postTags"></div>
+        <div class="post-actions">
+          <button class="btn primary" type="button" data-copy="all">원고 전체 복사</button>
+        </div>
+        <div class="post-actions post-actions-sub">
+          <button class="btn ghost" type="button" data-copy="title">제목</button>
+          <button class="btn ghost" type="button" data-copy="body">본문</button>
+          <button class="btn ghost" type="button" data-copy="tags">해시태그</button>
+        </div>
+        <div class="post-status">
+          <span>발행 상태</span>
+          <div class="seg" id="postSeg" role="group" aria-label="발행 상태">
+            <button type="button" class="st-draft" data-status="draft" aria-pressed="true">초안</button>
+            <button type="button" class="st-published" data-status="published" aria-pressed="false">발행완료</button>
+          </div>
+        </div>
+        <details class="post-body-wrap">
+          <summary id="postSummary">본문 전체 보기</summary>
+          <div class="post-body" id="postBody"></div>
+        </details>
+        <p class="tiny-note">굵게·구분선 같은 서식 기호는 빼고 네이버 블로그에 바로 붙여넣을 수 있는 글자만 담았습니다. 원고 내용은 11/25 작성본 그대로입니다.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>확인된 사실</h3><span class="chip chip-ok">11/25 원고 기준</span></div>
+        <dl class="fact-grid">
+          <div><dt>운영사</dt><dd>제이엔티인터내셔날</dd></div>
+          <div><dt>도매몰</dt><dd>fallindomae.co.kr</dd></div>
+          <div><dt>출고</dt><dd>인천 남동구</dd></div>
+          <div><dt>택배</dt><dd>한진택배</dd></div>
+          <div><dt>고객센터</dt><dd>1566-0902<small>평일 10:00~16:00</small></dd></div>
+          <div><dt>회원</dt><dd>사업자 전용 폐쇄몰</dd></div>
+        </dl>
+        <p class="tiny-note">최소 주문 수량·합배송·당일 출고 마감은 사이트 공지나 고객센터로 확인이 필요해 원고에 단정하지 않았습니다.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>다음 할 일</h3></div>
+        <ul class="dot-list">
+          <li>네이버 블로그에 원고 발행 → 발행 상태를 <b>발행완료</b>로</li>
+          <li>나셀러 무료 등록 신청 (운영자 문의 게시판)</li>
+          <li>셀러위키·도매리스트닷컴 입점 문의 메일</li>
+          <li>출고 마감·합배송 조건 확인해 본문 마지막 안내 보완</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 📋 할 일 ============ -->
+    <section class="view" id="view-tasks" aria-label="할 일">
+      <div class="card">
+        <div class="card-head">
+          <h3>📋 할 일 · 약속</h3>
+          <span class="chip chip-gold" id="taskBadge">진행 중 0건</span>
+        </div>
+        <p class="muted-note" id="taskSummary">오늘 0건 · 예정 0건 · 날짜 없음 0건 · 완료 0건</p>
+        <form class="task-add" id="taskForm">
+          <input id="taskInput" type="text" autocomplete="off" placeholder="할 일·약속을 입력하고 Enter">
+          <div class="task-add-row">
+            <select id="taskOwner" aria-label="담당 선택">
+              <option value="boss">대표님 결정</option>
+              <option value="director">주드 총괄이사</option>
+              <option value="jju1">하루 팀장</option>
+              <option value="jju2">다온 과장</option>
+              <option value="jju3">로이 대리</option>
+            </select>
+            <label class="task-due-box" id="taskDueBox">
+              <span class="task-due-ico" aria-hidden="true">📅</span>
+              <input id="taskDue" type="date" aria-label="약속 날짜(선택)">
+            </label>
+          </div>
+          <div class="task-add-foot">
+            <div class="task-due-chips" id="taskDueChips">
+              <button type="button" data-due="today">오늘</button>
+              <button type="button" data-due="tomorrow">내일</button>
+              <button type="button" data-due="none" class="active">날짜 없음</button>
+            </div>
+            <button type="submit" class="task-add-btn">추가</button>
+          </div>
+        </form>
+        <p class="tiny-note" id="taskSyncNote">이 기기에만 저장 · AI 서버를 연결하면 4인방과 실시간 공유</p>
+      </div>
+
+      <div class="card task-filter-card">
+        <div class="task-filter" id="taskFilter" role="group" aria-label="할 일 보기">
+          <button type="button" data-filter="all" class="active" aria-pressed="true">전체 <b id="tfAll">0</b></button>
+          <button type="button" data-filter="today" aria-pressed="false">오늘·날짜없음 <b id="tfToday">0</b></button>
+          <button type="button" data-filter="upcoming" aria-pressed="false">예정된 약속 <b id="tfUp">0</b></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>진행 중</h3><span class="chip chip-soft" id="taskOpenCount">0건</span></div>
+        <ul class="todo-list" id="taskOpenList"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>완료</h3><span class="chip chip-soft" id="taskDoneCount">0건</span></div>
+        <ul class="todo-list" id="taskDoneList"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>이 화면의 값</h3><span class="chip chip-soft" id="taskServerChip">기기 저장</span></div>
+        <ul class="dot-list">
+          <li>할 일은 Supabase <b>office_tasks</b> 테이블과 동기화됩니다(AI 서버 연결 시).</li>
+          <li><b>날짜</b>를 고르면 약속·일정으로 저장되고(<b>due_date</b>), 날짜 배지를 눌러 언제든 바꿀 수 있습니다.</li>
+          <li>체크·삭제는 누르는 즉시 서버에 반영되고, 4.5초 주기로 다른 기기와 맞춰집니다.</li>
+          <li>AI 서버가 연결되지 않으면 이 브라우저(localStorage)에만 저장됩니다.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 📂 작업물(자료실) ============ -->
+    <section class="view" id="view-deliverables" aria-label="작업물 자료실">
+      <div class="card dl-hero">
+        <p class="eyebrow">자료실 · DELIVERABLES</p>
+        <h2>📂 작업물 한곳에</h2>
+        <p class="dl-hero-sub">전자책·영상·이미지·문서·표를 카테고리와 검색으로 골라 바로 보고 내려받습니다.</p>
+        <div class="hero-stats">
+          <div class="stat"><b id="dlStatAll">0</b><span>전체 자료</span></div>
+          <div class="stat"><b id="dlStatCat">0</b><span>분류</span></div>
+          <div class="stat"><b id="dlStatFile">0</b><span>내려받기</span></div>
+        </div>
+      </div>
+
+      <div class="card dl-tools">
+        <div class="dl-search">
+          <span class="dl-search-ico" aria-hidden="true">🔎</span>
+          <input id="dlSearch" type="search" autocomplete="off" placeholder="이름·태그로 찾기 (예: ROAS, 로고)" aria-label="자료 검색">
+          <button type="button" class="dl-search-clear" id="dlSearchClear" aria-label="검색어 지우기" hidden>✕</button>
+        </div>
+        <div class="dl-cats" id="dlCats" role="group" aria-label="카테고리 필터">
+          <button type="button" class="dl-cat active" data-cat="all" aria-pressed="true">전체 <b id="dlCatAll">0</b></button>
+          <button type="button" class="dl-cat" data-cat="ebook" aria-pressed="false">전자책 <b id="dlCatEbook">0</b></button>
+          <button type="button" class="dl-cat" data-cat="video" aria-pressed="false">영상 <b id="dlCatVideo">0</b></button>
+          <button type="button" class="dl-cat" data-cat="image" aria-pressed="false">이미지 <b id="dlCatImage">0</b></button>
+          <button type="button" class="dl-cat" data-cat="doc" aria-pressed="false">문서/표 <b id="dlCatDoc">0</b></button>
+          <button type="button" class="dl-cat" data-cat="util" aria-pressed="false">유틸리티 <b id="dlCatUtil">0</b></button>
+        </div>
+        <div class="dl-sort-row">
+          <div class="dl-sort seg" id="dlSort" role="group" aria-label="정렬 기준">
+            <button type="button" class="active" data-sort="new" aria-pressed="true">최신순</button>
+            <button type="button" data-sort="name" aria-pressed="false">이름순</button>
+          </div>
+          <span class="dl-count" id="dlCount">0개</span>
+        </div>
+      </div>
+
+      <ul class="dl-grid" id="dlGrid"></ul>
+      <p class="dl-empty" id="dlEmpty" hidden>조건에 맞는 자료가 없습니다. 검색어를 지우거나 다른 카테고리를 눌러 주세요.</p>
+
+      <div class="card">
+        <div class="card-head"><h3>이 자료실의 값</h3><span class="chip chip-soft" id="dlSourceChip">정적 목록</span></div>
+        <ul class="dot-list">
+          <li>기본 목록은 <b>app.js</b>에 들어 있어 서버가 없어도 바로 뜹니다.</li>
+          <li>AI 서버(Supabase)를 연결하면 <b>office_deliverables</b> 테이블 자료를 위에 더합니다. 테이블이 없거나 비어 있으면 이 목록 그대로 씁니다.</li>
+          <li>이미지·영상·CSV·마크다운은 여기서 바로 보고 내려받고, 드라이브·문서·시트는 <b>새 탭</b>으로 엽니다.</li>
+          <li>드라이브·문서·시트 중 일부는 대표님 Google 계정 로그인 상태에서만 열립니다(<b>🔒 공유 제한</b> 표시).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ ✅ 결재함 ============ -->
+    <section class="view" id="view-approval" aria-label="결재함">
+      <div class="card approval-hero">
+        <p class="eyebrow">결재함 · APPROVAL</p>
+        <h2>✅ 결재함 · 대표님 결정 한 번이면 끝</h2>
+        <p class="approval-hero-sub">결정이 필요한 안건을 모았습니다. <b>[승인] · [보류] · [반려]</b>를 누르면 상태가 곧바로 <b>office_tasks</b>에 기록되고 4기기에 함께 반영됩니다.</p>
+        <div class="hero-stats">
+          <div class="stat"><b id="apvStatWait">0</b><span>결재 대기</span></div>
+          <div class="stat"><b id="apvStatOk">0</b><span>승인</span></div>
+          <div class="stat"><b id="apvStatHold">0</b><span>보류 · 반려</span></div>
+        </div>
+        <p class="approval-hero-note" id="apvHeroNote">결재 기록은 별도 SQL 없이 기존 office_tasks를 씁니다(접두어 [결재] · 상태 표시 ✓ ⏸ ✕).</p>
+      </div>
+
+      <div class="card apv-add">
+        <div class="card-head"><h3>새 결재 안건</h3><span class="chip chip-soft">대표님 결정 대기로 올림</span></div>
+        <form class="apv-add-form" id="apvForm">
+          <input id="apvInput" type="text" autocomplete="off" placeholder="안건을 한 줄로 (예: 12월 소싱 예산 증액)">
+          <button type="submit" class="btn primary">안건 올리기</button>
+        </form>
+        <p class="tiny-note">안건은 <b>[결재]</b> 접두어가 붙은 office_tasks 행으로 저장되어, 할 일 탭의 일반 할 일과 섞이지 않습니다.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>결정 대기</h3><span class="chip chip-warn" id="apvWaitChip">0건</span></div>
+        <ul class="apv-list" id="apvWaitList"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>처리 완료</h3><span class="chip chip-soft" id="apvDoneChip">0건</span></div>
+        <ul class="apv-list" id="apvDoneList"></ul>
+        <p class="tiny-note" id="apvDoneNote">처리한 안건은 사라지지 않고 여기에 남습니다. 같은 안건을 다시 열려면 [되돌리기]를 누르세요.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>이 화면의 값</h3><span class="chip chip-soft" id="apvSourceChip">기기 저장</span></div>
+        <ul class="dot-list">
+          <li>안건은 Supabase <b>office_tasks</b> 한 테이블을 그대로 씁니다(새 SQL 없음). 대기 안건은 <b>owner = boss(대표님 결정)</b>, 처리한 안건은 <b>처리한 비서</b>로 기록됩니다.</li>
+          <li>상태는 제목 접두어로 구분합니다 — <b>[결재]</b> 대기 · <b>[결재✓]</b> 승인 · <b>[결재⏸]</b> 보류 · <b>[결재✕]</b> 반려. 처리 시각은 <b>updated_at</b>에 남습니다.</li>
+          <li>결정은 누르는 즉시 서버에 반영되고, 다른 화면·다른 기기와 6초 주기로 맞춰집니다. 연결이 없으면 이 브라우저(localStorage)에만 저장됩니다.</li>
+          <li>대시보드의 <b>대표님 결정 대기</b> 요약과 메뉴 배지는 이 결재함의 대기 건수를 그대로 보여 줍니다.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 비서 ============ -->
+    <section class="view" id="view-assistants" aria-label="비서">
+      <div class="card">
+        <div class="card-head"><h3>비서 4인방</h3><span class="chip chip-gold">대기 중</span></div>
+        <p class="muted-note">본폰 1대와 서브폰 3대로 나뉘어 움직입니다. 회의실에서 @이름으로 지시하면 담당이 받습니다.</p>
+      </div>
+      <div id="crewList" class="crew-list"></div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav" aria-label="하단 메뉴">
+    <button class="bn-item" data-view="assistants"><span>🤖</span>비서</button>
+    <button class="bn-item active" data-view="office"><span>💬</span>대화</button>
+    <button class="bn-item" data-view="tasks"><span>📋</span>할 일</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 캐릭터 빠른 시트 -->
+  <div class="map-sheet" id="mapSheet" hidden>
+    <div class="map-sheet-backdrop" data-sheet-close="1"></div>
+    <div class="map-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetName">
+      <span class="sheet-grip" aria-hidden="true"></span>
+      <div class="sheet-head">
+        <span class="map-avatar sheet-avatar" id="sheetAvatar">주</span>
+        <div class="sheet-head-txt">
+          <h3 id="sheetName">주드 총괄이사</h3>
+          <p id="sheetMeta">본폰 · 지휘실</p>
+          <span class="sheet-role" id="sheetRole" hidden></span>
+        </div>
+        <button class="modal-close" id="sheetClose" aria-label="닫기">✕</button>
+      </div>
+      <div class="sheet-report">
+        <span class="sheet-label">최근 보고</span>
+        <p id="sheetBody"></p>
+        <span class="sheet-time" id="sheetTime"></span>
+      </div>
+      <div class="sheet-reply" id="sheetReply" hidden>
+        <span class="sheet-label">↪ 이 보고에 바로 답글</span>
+        <textarea id="sheetReplyInput" rows="2" maxlength="1200" aria-label="이 보고에 달 답글"></textarea>
+        <p class="sheet-reply-hint" id="sheetReplyHint"></p>
+        <div class="sheet-reply-actions">
+          <button type="button" class="sheet-reply-send" id="sheetReplySend">↪ 답글 보내기</button>
+          <button type="button" class="sheet-reply-open" id="sheetReplyOpen">회의실에서 이어 쓰기</button>
+        </div>
+      </div>
+      <p class="sheet-guide">방을 고르면 회의실로, 결재함을 고르면 결정 화면으로 이동합니다.</p>
+      <div class="sheet-rooms" id="sheetRooms">
+        <button type="button" data-map-room="grand">🏛️ 대회의실</button>
+        <button type="button" data-map-room="command">👑 지휘실</button>
+        <button type="button" data-map-room="lounge">☕ 라운지</button>
+        <button type="button" class="sheet-apv" data-map-view="approval">✅ 결재함</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI 서버 설정 모달 -->
+  <div class="modal" id="serverModal" role="dialog" aria-modal="true" aria-labelledby="serverModalTitle" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2 id="serverModalTitle">AI 서버 연결</h2>
+        <button class="modal-close" id="serverClose" aria-label="닫기">✕</button>
+      </div>
+      <p class="muted-note">Supabase Project URL과 anon key를 넣으면 회의실·할 일이 4인방 DB와 동기화됩니다. 값은 이 기기 브라우저에만 저장되고 공개 저장소에는 남지 않습니다.</p>
+      <div class="server-status" id="serverStatus">연결되지 않음 · 로컬 모드로 동작 중</div>
+      <label class="field">
+        <span>Project URL</span>
+        <input id="sbUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://xxxxxxxx.supabase.co">
+      </label>
+      <label class="field">
+        <span>Anon key</span>
+        <input id="sbKey" type="text" autocomplete="off" spellcheck="false" placeholder="eyJhbGciOi...">
+      </label>
+      <div class="modal-actions">
+        <button class="btn ghost" id="sbTest">연결 테스트</button>
+        <button class="btn primary" id="sbSave">저장</button>
+      </div>
+      <div class="modal-foot">
+        <a class="link-btn" href="supabase-office-schema.sql" target="_blank" rel="noopener">스키마 SQL 열기</a>
+        <button class="link-btn danger" id="sbClear">연결 해제</button>
+      </div>
+      <label class="field field-member">
+        <span>이 기기는 누구로 기록할까요? <b id="meNote">쭈대표</b></span>
+        <select id="sbMember" aria-label="이 기기의 멤버 선택">
+          <option value="boss">쭈대표 (대표님 기기)</option>
+          <option value="director">주드 총괄이사 · 본폰</option>
+          <option value="jju1">하루 팀장 · 1번 폰</option>
+          <option value="jju2">다온 과장 · 2번 폰</option>
+          <option value="jju3">로이 대리 · 3번 폰</option>
+        </select>
+      </label>
+      <p class="tiny-note">읽음 숫자는 이 값으로 office_reads에 기록됩니다. 2·3번 폰과 본폰에서 각자의 이름을 골라 두면 안 읽은 인원이 정확해집니다.</p>
+      <p class="tiny-note" id="photoDbNote">📷 사진 첨부: 서버 연결 전 · 사진은 이 기기에만 저장됩니다</p>
+      <p class="tiny-note">office_messages · office_tasks · office_reads 테이블과 office-attachments 버킷을 씁니다. 스키마는 저장소의 supabase-office-schema.sql에 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- 📂 자료실 미리보기 모달 -->
+  <div class="modal dl-modal" id="dlModal" role="dialog" aria-modal="true" aria-labelledby="dlModalTitle" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel dl-panel">
+      <div class="modal-head">
+        <h2 id="dlModalTitle">자료</h2>
+        <button class="modal-close" id="dlModalClose" aria-label="닫기">✕</button>
+      </div>
+      <p class="dl-modal-meta" id="dlModalMeta"></p>
+      <div class="dl-preview" id="dlPreview"></div>
+      <div class="modal-actions dl-modal-actions">
+        <a class="btn primary" id="dlOpenTab" href="#" target="_blank" rel="noopener">새 탭에서 열기</a>
+        <a class="btn ghost" id="dlDownload" href="#" download>다운로드</a>
+        <button class="btn ghost" id="dlCopyLink" type="button">링크 복사</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📷 사진 크게 보기(라이트박스) -->
+  <div class="modal photo-modal" id="photoModal" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel photo-panel">
+      <div class="modal-head">
+        <h2 id="photoModalTitle">📷 사진</h2>
+        <button class="modal-close" id="photoClose" aria-label="닫기">✕</button>
+      </div>
+      <div class="photo-stage">
+        <button class="photo-nav prev" id="photoPrev" type="button" aria-label="이전 사진" hidden>‹</button>
+        <img class="photo-big" id="photoBig" alt="첨부 사진 크게 보기">
+        <button class="photo-nav next" id="photoNext" type="button" aria-label="다음 사진" hidden>›</button>
+      </div>
+      <p class="photo-meta-line" id="photoMetaLine"></p>
+      <p class="photo-index" id="photoIndex" hidden></p>
+      <div class="modal-actions photo-actions">
+        <a class="btn primary" id="photoDl" href="#" download="jju-office-photo.jpg">다운로드</a>
+        <button class="btn ghost" id="photoCloseBtn" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔔 알림 설정 모달 -->
+  <div class="modal" id="pushModal" role="dialog" aria-modal="true" aria-labelledby="pushModalTitle" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h2 id="pushModalTitle">🔔 알림 설정</h2>
+        <button class="modal-close" id="pushClose" aria-label="닫기">✕</button>
+      </div>
+      <p class="muted-note">새 글이나 약속이 올라오면 앱을 닫아 두어도 폰 상단에 알림이 뜨게 합니다.</p>
+      <ul class="push-status" id="pushStatus"></ul>
+      <div class="push-help" id="pushHelp"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="pushRefresh">앱 새로고침</button>
+        <button class="btn primary" id="pushMain">알림 허용하고 켜기</button>
+      </div>
+      <div class="modal-foot">
+        <button class="link-btn" id="pushOff">이 기기 알림 끄기</button>
+      </div>
+    </div>
+  </div>
+
+  <noscript><p style="padding:20px;text-align:center">자바스크립트를 켜야 오피스가 열립니다.</p></noscript>
+</div>
+<script>
+/* 🔔 종 버튼 안전망 — app.js가 구버전이거나 실행되지 않아도 누름에 반드시 반응합니다. */
+(function () {
+  function say(text, ms) {
+    var t = document.getElementById('toast');
+    if (!t) { try { alert(text); } catch (e) {} return; }
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(window.__jjuToastTimer);
+    window.__jjuToastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 3000);
+  }
+  window.JJU_HARD_REFRESH = function () {
+    say('최신 버전으로 새로 고치는 중이에요…', 6000);
+    var jobs = [];
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+          return Promise.all(rs.map(function (r) { return r.unregister(); }));
+        }));
+      }
+    } catch (e) {}
+    try {
+      if (window.caches && caches.keys) {
+        jobs.push(caches.keys().then(function (ks) {
+          return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+        }));
+      }
+    } catch (e) {}
+    Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+  };
+  window.JJU_BELL = function () {
+    if (window.JJU_PUSH) { window.JJU_PUSH(); return false; }
+    say('앱 버전을 새로 맞추는 중이에요…', 4000);
+    setTimeout(function () {
+      if (window.JJU_PUSH) { window.JJU_PUSH(); return; }
+      window.JJU_HARD_REFRESH();
+    }, 700);
+    return false;
+  };
+})();
+</script>
+<!-- v57 유튜브 API 모듈 — app.js 보다 먼저 실행되어야 초기화 때 바로 씁니다 -->
+<script src="yt_api_module.js?v=57" defer></script>
+<script src="app.js?v=64" defer></script>
+</body>
+</html>
