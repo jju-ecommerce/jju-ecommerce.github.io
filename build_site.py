@@ -879,7 +879,8 @@ HTML = f"""<!DOCTYPE html>
 <meta property="og:url" content="{SITE_URL}">
 <meta property="og:image" content="{OG_IMAGE}">
 <link rel="canonical" href="{SITE_URL}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230F172A'/%3E%3Ctext x='50' y='70' font-size='52' text-anchor='middle'%3E%F0%9F%93%98%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preload" href="fonts/GmarketSansTTFBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/GmarketSansTTFMedium.woff2" as="font" type="font/woff2" crossorigin>
 <style>
